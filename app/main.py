@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -11,7 +12,7 @@ from app.routers.telegram_gifts import router as telegram_gifts_router
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     if settings.database_url:
-        await __import__("asyncio").to_thread(initialize_database)
+        await asyncio.to_thread(initialize_database)
     yield
 
 
