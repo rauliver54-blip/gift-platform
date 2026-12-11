@@ -8,6 +8,11 @@ class Settings(BaseSettings):
     app_port: int = 8000
     log_level: str = "INFO"
 
+    telegram_api_id: int | None = None
+    telegram_api_hash: str | None = None
+    session_encryption_key: str | None = None
+    admin_api_token: str | None = None
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
