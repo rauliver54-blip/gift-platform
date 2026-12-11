@@ -1,15 +1,18 @@
 from fastapi import FastAPI
 
 from app.config import settings
+from app.routers.telegram_auth import router as telegram_auth_router
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.1.0",
+    version="0.2.0",
     description=(
-        "Backend foundation for Gift Platform. "
-        "Telegram account access and gift transfers are not enabled."
+        "Gift Platform backend. QR-based Telegram authorization is available "
+        "to an authenticated administrator; gift transfers are not implemented."
     ),
 )
+
+app.include_router(telegram_auth_router)
 
 
 @app.get("/health", tags=["system"])
