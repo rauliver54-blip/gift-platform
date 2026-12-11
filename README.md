@@ -1,13 +1,15 @@
 # Gift Platform
 
-A Telegram gift-management service scaffold.
+A Telegram gift-management service backend.
 
 ## Current scope
 
 - FastAPI backend and health endpoint
 - Admin-protected QR authorization flow for a Telegram user account
 - Encrypted-at-rest Telethon session storage
-- No gift listing or gift transfer implementation yet
+- Read-only inventory of gifts owned by the connected account
+- Paginated gift listing, including collectible and standard gift types
+- No gift transfer, sale, conversion, or other gift-changing operation
 
 ## Telegram QR authorization
 
@@ -20,11 +22,21 @@ The initial QR endpoints are intended for controlled development/admin use and r
 5. The account owner scans and approves it using their already logged-in official Telegram app.
 6. Poll `GET /api/telegram/qr/{request_id}` for the result.
 
-The QR token expires quickly. If it expires, start a new request. If Telegram requires a 2FA password to complete this QR login, this implementation stops the flow; it does not collect or store that password.
+The QR token expires quickly. If Telegram requires a 2FA password to complete this QR login, this implementation stops the flow; it does not collect or store that password.
 
 **Authorization is a sensitive action.** The QR scan adds a new Telegram session to the account. The owner must verify the login prompt and the resulting session in Telegram Settings → Devices. Never scan a QR code supplied by an untrusted party.
 
-The endpoints are administrator-protected for the first development phase. They are not yet a public multi-user onboarding system. Do not expose them to end users until per-user authorization, rate limiting, audit logging, and account ownership controls are implemented.
+## Read-only gift inventory
+
+After successful authorization, the status response contains a `session_id`. Use it to request the account's own gifts:
+
+- `GET /api/telegram/sessions/{session_id}/gifts`
+- Optional pagination: `?limit=50&offset=<next_offset>`
+- The response distinguishes `collectible` and `standard` gifts and returns a `next_offset` when another page is available.
+
+The request always uses Telegram's `payments.getSavedStarGifts` against `InputPeerSelf`; it cannot select another peer. Hosted gifts are excluded so the list represents gifts owned/received by the connected account. The endpoint only reads data and does not change gifts.
+
+These endpoints are still administrator-protected for the development phase. They are not a public multi-user onboarding system. Do not expose them to end users until per-user authorization, rate limiting, audit logging, and account ownership controls are implemented.
 
 ## Security model
 
@@ -33,7 +45,7 @@ The endpoints are administrator-protected for the first development phase. They 
 - Session strings are encrypted using Fernet before being written to `data/sessions/`.
 - Anyone who obtains an unencrypted Telegram session can access that Telegram account. Protect the encryption key as carefully as the session itself.
 - Do not request Telegram login codes or passwords in bot messages.
-- A gift transfer must always be tied to a specific gift, a specific recipient, and a fresh explicit confirmation by the account owner.
+- Any future transfer must be tied to a specific gift, a specific recipient, and a fresh explicit confirmation by the account owner.
 - Do not implement background or unattended transfers.
 
 ## Local development
@@ -45,4 +57,4 @@ The endpoints are administrator-protected for the first development phase. They 
 5. Start the API: `uvicorn app.main:app --reload`.
 6. Open `/docs` for API documentation and `/health` for the health check.
 
-The next development phase is a separately reviewed gift-listing module. No gift transfer method is included in this version.
+No gift transfer method is included in this version.
