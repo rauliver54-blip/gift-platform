@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from telethon import TelegramClient, functions, types
 from telethon.errors import RPCError
@@ -9,10 +9,12 @@ from telethon.sessions import StringSession
 
 from app.config import settings
 from app.routers.telegram_auth import auth_manager
+from app.security import require_admin
 
 router = APIRouter(
     prefix="/api/telegram",
     tags=["telegram-gifts"],
+    dependencies=[Depends(require_admin)],
 )
 
 
@@ -37,10 +39,12 @@ class GiftPage(BaseModel):
     next_offset: str | None = None
 
 
-def _as_datetime(timestamp: int | None) -> datetime | None:
-    if timestamp is None:
+def _as_datetime(value: Any) -> datetime | None:
+    if value is None:
         return None
-    return datetime.fromtimestamp(timestamp, tz=timezone.utc)
+    if isinstance(value, datetime):
+        return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+    return datetime.fromtimestamp(value, tz=timezone.utc)
 
 
 def _serialize_gift(saved: Any) -> GiftItem:
@@ -94,7 +98,10 @@ async def list_account_gifts(
     try:
         await client.connect()
         if not await client.is_user_authorized():
-            raise HTTPException(status_code=409, detail="Telegram session is no longer authorized")
+            raise HTTPException(
+                status_code=409,
+                detail="Telegram session is no longer authorized",
+            )
 
         account = await client.get_me()
         result = await client(
