@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: gift-platform
+    runtime: python
+    plan: starter
+    region: frankfurt
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    disk:
+      name: gift-sessions
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1
+    envVars:
+      - key: APP_NAME
+        value: Gift Platform API
+      - key: APP_ENV
+        value: production
+      - key: APP_HOST
+        value: 0.0.0.0
+      - key: LOG_LEVEL
+        value: INFO
+      - key: TELEGRAM_API_ID
+        sync: false
+      - key: TELEGRAM_API_HASH
+        sync: false
+      - key: SESSION_ENCRYPTION_KEY
+        sync: false
+      - key: ADMIN_API_TOKEN
+        sync: false
