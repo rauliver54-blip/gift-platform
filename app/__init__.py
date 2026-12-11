@@ -1,0 +1,1 @@
+"""Gift Platform backend package."""
