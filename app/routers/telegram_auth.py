@@ -3,7 +3,6 @@ import base64
 import io
 import uuid
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 
 import qrcode
@@ -15,6 +14,7 @@ from telethon.errors import SessionPasswordNeededError
 from telethon.sessions import StringSession
 
 from app.config import settings
+from app.database import load_encrypted_session, save_encrypted_session
 from app.security import require_admin
 
 router = APIRouter(
@@ -22,8 +22,6 @@ router = APIRouter(
     tags=["telegram-authorization"],
     dependencies=[Depends(require_admin)],
 )
-
-SESSION_DIR = Path("data/sessions")
 
 
 class PendingLogin:
@@ -66,6 +64,11 @@ class TelegramAuthManager:
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Telegram API credentials are not configured",
             )
+        if not settings.database_url:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Database storage is not configured",
+            )
         if not settings.session_encryption_key:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -86,7 +89,7 @@ class TelegramAuthManager:
             settings.telegram_api_id,
             settings.telegram_api_hash,
             device_model="Gift Platform",
-            app_version="0.2.0",
+            app_version="0.4.0",
         )
         try:
             await client.connect()
@@ -130,20 +133,8 @@ class TelegramAuthManager:
             fernet = Fernet(settings.session_encryption_key.encode("ascii"))
             encrypted = fernet.encrypt(session_string.encode("utf-8"))
 
-            SESSION_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
-            try:
-                SESSION_DIR.chmod(0o700)
-            except OSError:
-                pass
             session_id = uuid.uuid4().hex
-            target = SESSION_DIR / f"{session_id}.session.enc"
-            temporary = SESSION_DIR / f".{session_id}.tmp"
-            temporary.write_bytes(encrypted)
-            try:
-                temporary.chmod(0o600)
-            except OSError:
-                pass
-            temporary.replace(target)
+            await asyncio.to_thread(save_encrypted_session, session_id, encrypted)
 
             pending.session_id = session_id
             pending.account = {
@@ -192,14 +183,22 @@ class TelegramAuthManager:
     def read_session(self, session_id: str) -> str:
         if not session_id or any(c not in "0123456789abcdef" for c in session_id):
             raise HTTPException(status_code=404, detail="Session not found")
-        path = SESSION_DIR / f"{session_id}.session.enc"
         try:
-            encrypted = path.read_bytes()
+            encrypted = load_encrypted_session(session_id)
+            if encrypted is None:
+                raise HTTPException(status_code=404, detail="Session not found")
             return Fernet(settings.session_encryption_key.encode("ascii")).decrypt(
                 encrypted
             ).decode("utf-8")
-        except (OSError, InvalidToken, ValueError, UnicodeEncodeError):
+        except HTTPException:
+            raise
+        except (InvalidToken, ValueError, UnicodeEncodeError, RuntimeError):
             raise HTTPException(status_code=404, detail="Session not found") from None
+        except Exception:
+            raise HTTPException(
+                status_code=503,
+                detail="Session storage is temporarily unavailable",
+            ) from None
 
 
 auth_manager = TelegramAuthManager()
