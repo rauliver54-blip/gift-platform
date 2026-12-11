@@ -4,3 +4,4 @@ pydantic-settings>=2.4,<3.0
 Telethon>=1.45,<2.0
 qrcode[pil]>=8,<9
 cryptography>=44,<47
+psycopg[binary]>=3.2,<4.0
