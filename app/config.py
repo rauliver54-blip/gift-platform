@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     app_port: int = 8000
     log_level: str = "INFO"
 
+    database_url: str | None = None
     telegram_api_id: int | None = None
     telegram_api_hash: str | None = None
     session_encryption_key: str | None = None
