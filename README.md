@@ -6,10 +6,16 @@ A Telegram gift-management service backend.
 
 - FastAPI backend and health endpoint
 - Admin-protected QR authorization flow for a Telegram user account
-- Encrypted-at-rest Telethon session storage
+- Fernet-encrypted Telegram sessions stored in PostgreSQL
 - Read-only inventory of gifts owned by the connected account
 - Paginated gift listing, including collectible and standard gift types
 - No gift transfer, sale, conversion, or other gift-changing operation
+
+## Database-backed session storage
+
+Set `DATABASE_URL` to a PostgreSQL connection string. On startup, the API creates the `telegram_sessions` table if it does not exist. Telegram session strings are encrypted with Fernet before being stored as PostgreSQL BYTEA data. The Render filesystem is not used for session persistence.
+
+For Supabase, use the connection string shown in Project Settings → Database. Keep the password private and store the complete connection string only in the hosting provider's secret environment settings.
 
 ## Telegram QR authorization
 
@@ -32,17 +38,16 @@ After successful authorization, the status response contains a `session_id`. Use
 
 - `GET /api/telegram/sessions/{session_id}/gifts`
 - Optional pagination: `?limit=50&offset=<next_offset>`
-- The response distinguishes `collectible` and `standard` gifts and returns a `next_offset` when another page is available.
 
-The request always uses Telegram's `payments.getSavedStarGifts` against `InputPeerSelf`; it cannot select another peer. Hosted gifts are excluded so the list represents gifts owned/received by the connected account. The endpoint only reads data and does not change gifts.
+The response distinguishes `collectible` and `standard` gifts and returns a `next_offset` when another page is available. The request always uses Telegram's `payments.getSavedStarGifts` against `InputPeerSelf`; hosted gifts are excluded. The endpoint only reads data and does not change gifts.
 
 These endpoints are still administrator-protected for the development phase. They are not a public multi-user onboarding system. Do not expose them to end users until per-user authorization, rate limiting, audit logging, and account ownership controls are implemented.
 
 ## Security model
 
-- Never commit API credentials, bot tokens, login codes, 2FA passwords, QR tokens, or Telegram session files.
+- Never commit API credentials, database URLs, bot tokens, login codes, 2FA passwords, QR tokens, or Telegram session files.
 - Keep deployment secrets in the hosting provider's secret/environment settings.
-- Session strings are encrypted using Fernet before being written to `data/sessions/`.
+- Session strings are encrypted using Fernet before being stored in PostgreSQL. Protect the encryption key and database credentials.
 - Anyone who obtains an unencrypted Telegram session can access that Telegram account. Protect the encryption key as carefully as the session itself.
 - Do not request Telegram login codes or passwords in bot messages.
 - Any future transfer must be tied to a specific gift, a specific recipient, and a fresh explicit confirmation by the account owner.
@@ -51,10 +56,11 @@ These endpoints are still administrator-protected for the development phase. The
 ## Local development
 
 1. Copy `.env.example` to `.env`.
-2. Generate `SESSION_ENCRYPTION_KEY` and `ADMIN_API_TOKEN` using the commands in `.env.example`.
-3. Set `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` from your Telegram application settings.
-4. Install dependencies: `pip install -r requirements.txt`.
-5. Start the API: `uvicorn app.main:app --reload`.
-6. Open `/docs` for API documentation and `/health` for the health check.
+2. Set `DATABASE_URL` to a PostgreSQL connection string.
+3. Generate `SESSION_ENCRYPTION_KEY` and `ADMIN_API_TOKEN` using the commands in `.env.example`.
+4. Set `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` from your Telegram application settings.
+5. Install dependencies: `pip install -r requirements.txt`.
+6. Start the API: `uvicorn app.main:app --reload`.
+7. Open `/docs` for API documentation and `/health` for the health check.
 
 No gift transfer method is included in this version.
