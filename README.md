@@ -1,86 +1,66 @@
 # Gift Platform
 
-A Telegram gift-management service backend.
+A Telegram gift-management research service with a responsive Security Research dashboard.
 
 ## Current scope
 
-- FastAPI backend, health endpoint, and responsive Security Research dashboard
-- Admin-protected QR authorization flow for a Telegram test account
+- FastAPI backend, health endpoint, and web dashboard at `/`
+- Admin-protected QR authorization for a Telegram account controlled by the tester
 - Fernet-encrypted Telegram sessions stored in PostgreSQL
 - Read-only inventory of gifts owned by the connected account
-- Paginated gift listing, including collectible and standard gift types
-- Local passive URL analysis and read-only session inventory\n- No gift transfer, sale, conversion, credential collection, or session interception
+- Read-only inventory of active Telegram authorizations
+- Passive browser-local URL structure analysis
+- No credential collection, phishing pages, session interception, gift transfer, sale, or conversion
+
+## Dashboard
+
+Open `/` after deployment. The dashboard contains:
+
+- **C — Phishing Analysis:** local URL parsing and heuristic indicators. Submitted URLs are not opened, fetched, or sent to a third party. This is not a verdict that a URL is safe.
+- **D — Session Security:** reads active authorizations through Telegram's `account.getAuthorizations` method. It displays device, platform, app, activity dates, IP, country/region, and unconfirmed status. It does not expose session hashes or revoke devices.
+- **Gift Monitoring:** reads the connected account's own gift inventory. Basic snapshot comparison is held in the current page session.
+- **Security Journal:** records checks and detected snapshot differences in the current browser session.
+- **Connection:** accepts the API base URL and admin token, then starts an owner-approved QR login.
+
+The admin token is held in page memory only and is not written to browser localStorage. Use only an account you control. Scan and approve a QR code only in the official Telegram app when you initiated the request. To review or terminate an unfamiliar session, use Telegram Settings → Devices.
 
 ## Database-backed session storage
 
-Set `DATABASE_URL` to a PostgreSQL connection string. On startup, the API creates the `telegram_sessions` table if it does not exist. Telegram session strings are encrypted with Fernet before being stored as PostgreSQL BYTEA data. The Render filesystem is not used for session persistence.
+Set `DATABASE_URL` to a PostgreSQL connection string. On startup, the API creates the `telegram_sessions` table if it does not exist. Telegram session strings are encrypted with Fernet before being stored as PostgreSQL BYTEA data. Keep the database URL and encryption key private.
 
-For Supabase, use the connection string shown in Project Settings → Database. Keep the password private and store the complete connection string only in the hosting provider's secret environment settings.
+## Environment variables
 
-## Telegram QR authorization
+Configure the variables listed in `.env.example`:
 
-The initial QR endpoints are intended for controlled development/admin use and require an `Authorization: Bearer <ADMIN_API_TOKEN>` header.
+- `DATABASE_URL`
+- `TELEGRAM_API_ID`
+- `TELEGRAM_API_HASH`
+- `SESSION_ENCRYPTION_KEY`
+- `ADMIN_API_TOKEN`
 
-1. Configure the environment variables listed in `.env.example`.
-2. Start the API: `uvicorn app.main:app --reload`.
-3. Create a QR login: `POST /api/telegram/qr`.
-4. Display the returned QR image only to the account owner.
-5. The account owner scans and approves it using their already logged-in official Telegram app.
-6. Poll `GET /api/telegram/qr/{request_id}` for the result.
+Never commit API credentials, database URLs, bot tokens, login codes, 2FA passwords, QR tokens, or Telegram session files.
 
-The QR token expires quickly. If Telegram requires a 2FA password to complete this QR login, this implementation stops the flow; it does not collect or store that password.
+## API endpoints
 
-**Authorization is a sensitive action.** The QR scan adds a new Telegram session to the account. The owner must verify the login prompt and the resulting session in Telegram Settings → Devices. Never scan a QR code supplied by an untrusted party.
+- `GET /health` — health check.
+- `POST /api/telegram/qr` — start an owner-approved QR authorization request.
+- `GET /api/telegram/qr/{request_id}` — inspect QR authorization status.
+- `DELETE /api/telegram/qr/{request_id}` — cancel a pending QR request.
+- `GET /api/telegram/sessions/{session_id}/gifts` — read the connected account's own gifts.
+- `GET /api/security/sessions/{session_id}/authorizations` — read active Telegram authorizations.
 
-## Read-only gift inventory
-
-After successful authorization, the status response contains a `session_id`. Use it to request the account's own gifts:
-
-- `GET /api/telegram/sessions/{session_id}/gifts`
-- Optional pagination: `?limit=50&offset=<next_offset>`
-
-The response distinguishes `collectible` and `standard` gifts and returns a `next_offset` when another page is available. The request always uses Telegram's `payments.getSavedStarGifts` against `InputPeerSelf`; hosted gifts are excluded. The endpoint only reads data and does not change gifts.
-
-These endpoints are still administrator-protected for the development phase. They are not a public multi-user onboarding system. Do not expose them to end users until per-user authorization, rate limiting, audit logging, and account ownership controls are implemented.
-
-## Security model
-
-- Never commit API credentials, database URLs, bot tokens, login codes, 2FA passwords, QR tokens, or Telegram session files.
-- Keep deployment secrets in the hosting provider's secret/environment settings.
-- Session strings are encrypted using Fernet before being stored in PostgreSQL. Protect the encryption key and database credentials.
-- Anyone who obtains an unencrypted Telegram session can access that Telegram account. Protect the encryption key as carefully as the session itself.
-- Do not request Telegram login codes or passwords in bot messages.
-- Any future transfer must be tied to a specific gift, a specific recipient, and a fresh explicit confirmation by the account owner.
-- Do not implement background or unattended transfers.
-
-
-## Security research (read-only)
-
-The admin-protected security research endpoints inspect the connected account without changing it:
-
-- `GET /api/security/sessions/{session_id}/authorizations` — lists active Telegram sessions with device, platform, app, last-active time, IP-derived country/region, and unconfirmed status. Session hashes and revocation actions are intentionally not exposed.
-- `GET /api/security/sessions/{session_id}/business-bots` — lists connected Business Bots and their granted rights, including `view_gifts`, `sell_gifts`, `change_gift_settings`, `transfer_and_upgrade_gifts`, and `transfer_stars`.
-
-Both endpoints require the same admin Bearer token as the other API endpoints. They are read-only: they do not create sessions, connect bots, change permissions, revoke devices, or perform gift operations.
-
-Telegram Login/OIDC is a separate web identity flow and does not return a reusable MTProto session. This project does not implement a phishing page, credential collection, session interception, or deceptive QR flow. Use only a test account you control and approve QR authorization only in the official Telegram app.
-
-Telegram API references:
-- https://core.telegram.org/method/account.getAuthorizations
-- https://core.telegram.org/method/account.getConnectedBots
-- https://core.telegram.org/constructor/authorization
-- https://core.telegram.org/constructor/connectedBot
-- https://core.telegram.org/constructor/businessBotRights
-- https://core.telegram.org/bots/telegram-login
+All Telegram API endpoints require the admin Bearer token. The QR flow does not collect 2FA passwords or login codes. If Telegram requires an additional 2FA step, the flow stops.
 
 ## Local development
 
 1. Copy `.env.example` to `.env`.
 2. Set `DATABASE_URL` to a PostgreSQL connection string.
 3. Generate `SESSION_ENCRYPTION_KEY` and `ADMIN_API_TOKEN` using the commands in `.env.example`.
-4. Set `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` from your Telegram application settings.
+4. Set `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` from Telegram application settings.
 5. Install dependencies: `pip install -r requirements.txt`.
 6. Start the API: `uvicorn app.main:app --reload`.
-7. Open `/docs` for API documentation and `/health` for the health check.
+7. Open `http://127.0.0.1:8000/` for the dashboard, `/docs` for API documentation, and `/health` for the health check.
 
-No gift transfer method is included in this version.
+## Security boundaries
+
+This project is a defensive, read-only research dashboard. It does not create deceptive login pages, collect credentials, intercept QR authorization, extract session files from devices, or transfer gifts. Any future gift-changing feature would require a specific gift, a specific recipient, and a fresh explicit confirmation by the account owner.
