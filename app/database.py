@@ -12,6 +12,12 @@ def _connect():
     return psycopg.connect(settings.database_url, connect_timeout=10, row_factory=dict_row)
 
 
+def check_database_connection() -> None:
+    """Raise if PostgreSQL is not configured or cannot answer a lightweight query."""
+    with _connect() as conn:
+        conn.execute("SELECT 1").fetchone()
+
+
 def initialize_database() -> None:
     with _connect() as conn:
         conn.execute("""
