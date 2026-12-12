@@ -8,6 +8,7 @@
 <section class="card"><h2>1. Подключение Telegram Business</h2><p>В Telegram откройте <b>Настройки → Telegram Business → Чат-боты</b>, выберите <b>@GiftVerlflcationBot</b> и подключите его. Выдайте только необходимые права: просмотр подарков и, если потребуется, передачу/улучшение подарков.</p><p class="muted">Подключение можно отозвать в настройках Telegram. Не отправляйте боту коды входа, пароли или QR-коды.</p><div class="notice">Для передачи подарков потребуется отдельный экран подтверждения владельцем. На этом этапе доступна только инвентаризация — автоматическая передача не включена.</div></section>
 <section class="card"><div class="row"><div><h2>2. Подключённые аккаунты</h2><div class="muted" id="connectionMeta">Список загружается после настройки доступа</div></div><button id="reload">Обновить</button></div><div class="field"><label for="apiToken">Административный API-токен</label><input id="apiToken" type="password" autocomplete="off" placeholder="Введите токен Render (не отправляйте его в чат)"></div><div id="connections" class="list"><div class="empty">Введите токен и нажмите «Обновить».</div></div></section>
 <section class="card"><div class="row"><div><h2>3. Подарки выбранного аккаунта</h2><div class="muted" id="giftMeta">Выберите подключённый аккаунт</div></div></div><div id="gifts" class="list"><div class="empty">Подарки появятся после выбора аккаунта.</div></div></section>
+<section class="card"><div class="row"><div><h2>4. Журнал передач</h2><div class="muted" id="transferMeta">История операций</div></div><button id="loadTransfers">Обновить журнал</button></div><div id="transferHistory" class="list"><div class="empty">Нажмите «Обновить журнал».</div></div></section>
 <p class="muted">Gift Platform · Bot API · Telegram Business. Панель не получает пользовательские пароли или авторизационные коды.</p>
 </main><script>
 const $=id=>document.getElementById(id);let selected=null;
@@ -34,6 +35,14 @@ async function transferGift(ownedGiftId,cost){
   await loadGifts(selected);
  }catch(e){alert("Передача не выполнена: "+e.message);}
 }
+async function loadTransfers(){
+ try{
+  const d=await api("/api/telegram/business/transfers");
+  $("transferMeta").textContent="Записей: "+d.total;
+  $("transferHistory").innerHTML=(d.events||[]).map(e=>'<div class="item"><div><b>'+esc(e.status)+'</b><div class="muted">Gift ID: '+esc(e.owned_gift_id)+' · Получатель: '+esc(e.recipient_id)+'</div><div class="muted">Stars: '+esc(e.star_count)+' · '+esc(e.created_at)+'</div></div><span class="tag">'+esc(e.status)+'</span></div>').join("")||'<div class="empty">Передач пока нет.</div>';
+ }catch(e){$("transferMeta").textContent=e.message}
+}
+$("loadTransfers").onclick=loadTransfers;
 $("reload").onclick=load;
 fetch("/health").then(r=>r.json()).then(d=>$("state").textContent=d.status==="ok"?"Сервис работает":"Проверить сервис").catch(()=>$("state").textContent="Нет связи");
 </script></body></html>
