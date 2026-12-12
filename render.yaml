@@ -22,6 +22,8 @@ services:
         value: 0.0.0.0
       - key: LOG_LEVEL
         value: INFO
+      - key: DATABASE_URL
+        sync: false
       - key: TELEGRAM_API_ID
         sync: false
       - key: TELEGRAM_API_HASH
@@ -29,4 +31,10 @@ services:
       - key: SESSION_ENCRYPTION_KEY
         sync: false
       - key: ADMIN_API_TOKEN
+        sync: false
+      - key: BOT_TOKEN
+        sync: false
+      - key: BOT_WEBHOOK_SECRET
+        sync: false
+      - key: PUBLIC_BASE_URL
         sync: false
