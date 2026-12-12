@@ -20,6 +20,7 @@ button,input{font:inherit}button{cursor:pointer;border:1px solid var(--line);bor
   <button class="active" data-tab="overview">◫ Обзор</button>
   <button data-tab="phishing">◎ Анализ ссылок</button>
   <button data-tab="sessions">▣ Сессии</button>
+  <button data-tab="botusers">♙ Пользователи бота</button>
   <button data-tab="gifts">◇ Подарки</button>
   <button data-tab="journal">≡ Журнал</button>
   <button data-tab="settings">⚙ Подключение</button>
@@ -40,6 +41,14 @@ button,input{font:inherit}button{cursor:pointer;border:1px solid var(--line);bor
   <div class="card"><h3>D — Session Security</h3><p class="muted">Снимок активных авторизаций, сведения об устройствах и сравнение последующих проверок.</p><button data-goto="sessions">Открыть мониторинг сессий →</button></div>
  </div>
  <div class="notice" style="margin-top:15px">Панель не перехватывает коды, пароли или сессии и не имитирует страницы Telegram. Проверяйте только собственный тестовый аккаунт.</div>
+</section>
+
+<section class="section" id="botusers">
+ <div class="section-head"><h2>Пользователи Telegram-бота</h2><div class="muted">Регистрации, подтверждённые входящим сообщением /id в личном чате с ботом.</div></div>
+ <div class="card">
+  <div class="row"><div><h3>Зарегистрированные пользователи</h3><div class="muted" id="botUsersMeta">Ожидает загрузки</div></div><button class="primary" id="refreshBotUsers">Обновить список</button></div>
+  <div id="botUsersList" class="list" style="margin-top:15px"><div class="empty">Настройте адрес API и административный токен, затем обновите список.</div></div>
+ </div>
 </section>
 
 <section class="section" id="phishing">
@@ -98,6 +107,14 @@ $("disconnect").onclick=()=>{apiBase="";adminToken="";sessionId="";qrRequest="";
 $("startQr").onclick=async()=>{try{apiBase=$("apiBase").value.trim();adminToken=$("adminToken").value.trim();if(!apiBase||!adminToken)throw Error("Сначала укажите адрес API и токен.");let d=await api("/api/telegram/qr",{method:"POST"});qrRequest=d.request_id;$("qrArea").classList.remove("hidden");$("qrImage").src=d.qr_image_data_url;$("qrImage").classList.remove("hidden");$("qrStatus").textContent=d.instructions+" · Истекает: "+new Date(d.expires_at).toLocaleTimeString();log("Создан QR-запрос авторизации","Ожидается подтверждение владельца в официальном Telegram");}catch(e){$("connectionMessage").textContent=e.message}};
 $("checkQr").onclick=async()=>{try{let d=await api("/api/telegram/qr/"+encodeURIComponent(qrRequest));$("qrStatus").textContent=d.message||d.status;if(d.status==="authorized"){sessionId=d.session_id;status("Тестовый аккаунт подключён",true);$("qrImage").classList.add("hidden");$("connectionMessage").textContent="Подключён аккаунт: "+(d.account?.first_name||"Telegram user")+" · ID "+d.account?.id;log("Тестовый аккаунт авторизован","Получен session_id; секрет сессии не отображается.");await refreshSessions();await refreshGifts();}else if(["expired","failed","cancelled","two_factor_required"].includes(d.status)){log("QR-авторизация завершилась",d.status)}}catch(e){$("qrStatus").textContent=e.message}};
 $("cancelQr").onclick=async()=>{try{await api("/api/telegram/qr/"+encodeURIComponent(qrRequest),{method:"DELETE"});$("qrStatus").textContent="Запрос отменён";$("qrImage").classList.add("hidden");log("QR-запрос отменён")}catch(e){$("qrStatus").textContent=e.message}};
+async function refreshBotUsers(){
+ if(!apiBase||!adminToken)throw Error("Сначала настройте адрес API и административный токен во вкладке «Подключение».");
+ let d=await api("/api/telegram/bot/users");
+ const users=d.users||[];
+ $("botUsersMeta").textContent="Всего зарегистрировано: "+d.total;
+ $("botUsersList").innerHTML=users.map(u=>'<div class="item"><div><strong>'+esc([u.first_name,u.last_name].filter(Boolean).join(" ")||"Telegram user")+'</strong><small>ID: <span class="mono">'+esc(u.telegram_user_id)+'</span> · '+(u.username?"@"+esc(u.username):"без username")+'</small><small>Первая регистрация: '+esc(fmt(u.first_seen_at))+' · Последняя активность: '+esc(fmt(u.last_seen_at))+'</small></div><span class="tag">Зарегистрирован</span></div>').join("")||'<div class="empty">Пользователей пока нет. Отправьте /id боту в личном чате.</div>';
+}
+$("refreshBotUsers").onclick=()=>refreshBotUsers().catch(e=>{$("botUsersMeta").textContent=e.message});
 async function refreshSessions(){if(!sessionId)throw Error("Сначала подключите тестовый аккаунт.");let d=await api("/api/security/sessions/"+encodeURIComponent(sessionId)+"/authorizations");let prev=sessionSnapshot;sessionSnapshot=d.sessions||[];$("metricSessions").textContent=sessionSnapshot.length;$("sessionsMeta").textContent="Аккаунт ID "+d.account_id+" · срок авторизаций: "+d.authorization_ttl_days+" дней";$("sessionsList").innerHTML=sessionSnapshot.map(s=>'<div class="item"><div><strong>'+esc(s.device_model||"Устройство")+' · '+esc(s.platform||"")+'</strong><small>'+esc(s.app_name||"")+" "+esc(s.app_version||"")+" · "+esc(s.system_version||"")+'</small><small>IP: '+esc(s.ip||"—")+' · '+esc(s.country||"")+' '+esc(s.region||"")+'</small><small>Создана: '+esc(fmt(s.date_created))+' · Активность: '+esc(fmt(s.date_active))+'</small></div><span class="tag">'+(s.current?"Текущая":s.unconfirmed?"Не подтверждена":"Активна")+'</span></div>').join("")||'<div class="empty">Telegram не вернул активных авторизаций.</div>';if(prev){let before=prev.map(x=>[x.device_model,x.platform,x.date_created].join("|")).sort().join(";"),after=sessionSnapshot.map(x=>[x.device_model,x.platform,x.date_created].join("|")).sort().join(";");if(before!==after)log("Изменился список авторизаций","Требуется ручная проверка. Это не автоматическое подтверждение атаки.")}log("Обновлён снимок авторизаций",sessionSnapshot.length+" устройств");}
 $("refreshSessions").onclick=()=>refreshSessions().catch(e=>{$("sessionsMeta").textContent=e.message});
 async function refreshGifts(){if(!sessionId)throw Error("Сначала подключите тестовый аккаунт.");let d=await api("/api/telegram/sessions/"+encodeURIComponent(sessionId)+"/gifts?limit=100");let prev=giftSnapshot;giftSnapshot=d.items||[];$("metricGifts").textContent=giftSnapshot.filter(x=>x.kind==="collectible").length;$("giftsMeta").textContent="Всего: "+d.total_count+" · загружено: "+giftSnapshot.length;$("giftsList").innerHTML=giftSnapshot.map(g=>`<div class="item"><div><strong>${esc(g.title||"Подарок")}${g.collectible_number?" #"+g.collectible_number:""}</strong><small>${esc(g.kind)} · slug: ${esc(g.slug||"—")}</small><small>Получен: ${esc(fmt(g.received_at))} · ${g.is_pinned?"Сохранён":"Не закреплён"}</small></div><span class="tag">${g.transfer_stars===null?"Нет цены в ответе":esc(g.transfer_stars)+" Stars"}</span></div>`).join("")||'<div class="empty">Подарков не найдено.</div>';if(prev){let a=prev.map(x=>x.saved_id||x.gift_id).sort().join(","),b=giftSnapshot.map(x=>x.saved_id||x.gift_id).sort().join(",");if(a!==b)log("Изменился инвентарь подарков","Нужно проверить историю вручную; исчезновение не доказывает передачу.")}log("Обновлён снимок подарков",giftSnapshot.length+" записей");}
