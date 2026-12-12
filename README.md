@@ -53,6 +53,26 @@ These endpoints are still administrator-protected for the development phase. The
 - Any future transfer must be tied to a specific gift, a specific recipient, and a fresh explicit confirmation by the account owner.
 - Do not implement background or unattended transfers.
 
+
+## Security research (read-only)
+
+The admin-protected security research endpoints inspect the connected account without changing it:
+
+- `GET /api/security/sessions/{session_id}/authorizations` — lists active Telegram sessions with device, platform, app, last-active time, IP-derived country/region, and unconfirmed status. Session hashes and revocation actions are intentionally not exposed.
+- `GET /api/security/sessions/{session_id}/business-bots` — lists connected Business Bots and their granted rights, including `view_gifts`, `sell_gifts`, `change_gift_settings`, `transfer_and_upgrade_gifts`, and `transfer_stars`.
+
+Both endpoints require the same admin Bearer token as the other API endpoints. They are read-only: they do not create sessions, connect bots, change permissions, revoke devices, or perform gift operations.
+
+Telegram Login/OIDC is a separate web identity flow and does not return a reusable MTProto session. This project does not implement a phishing page, credential collection, session interception, or deceptive QR flow. Use only a test account you control and approve QR authorization only in the official Telegram app.
+
+Telegram API references:
+- https://core.telegram.org/method/account.getAuthorizations
+- https://core.telegram.org/method/account.getConnectedBots
+- https://core.telegram.org/constructor/authorization
+- https://core.telegram.org/constructor/connectedBot
+- https://core.telegram.org/constructor/businessBotRights
+- https://core.telegram.org/bots/telegram-login
+
 ## Local development
 
 1. Copy `.env.example` to `.env`.
