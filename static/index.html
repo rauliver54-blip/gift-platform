@@ -85,12 +85,12 @@ button,input{font:inherit}button{cursor:pointer;border:1px solid var(--line);bor
 <div class="footer">Gift Platform Security Research · Read-only monitoring · Не является автоматическим вердиктом о компрометации аккаунта.</div>
 </main></div>
 <script>
-const $=id=>document.getElementById(id);let apiBase="",adminToken="",sessionId="",qrRequest="",sessionSnapshot=null,giftSnapshot=null;
+const $=id=>document.getElementById(id);let apiBase=window.location.origin,adminToken="",sessionId="",qrRequest="",sessionSnapshot=null,giftSnapshot=null;
 let events=[];const titles={overview:"Обзор безопасности",phishing:"Анализ подозрительных ссылок",sessions:"Мониторинг сессий",gifts:"Инвентаризация подарков",journal:"Журнал событий",settings:"Подключение"};
 function log(title,detail=""){events.unshift({time:new Date().toLocaleString(),title,detail});renderJournal();$("metricEvents").textContent=events.length}
 function tab(name){document.querySelectorAll(".section").forEach(x=>x.classList.toggle("active",x.id===name));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));$("pageTitle").textContent=titles[name]||name}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));document.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>tab(b.dataset.goto));
-function connected(){return !!(apiBase&&adminToken&&sessionId)}
+$("apiBase").value=apiBase; function connected(){return !!(apiBase&&adminToken&&sessionId)}
 async function api(path,opts={}){if(!apiBase||!adminToken)throw Error("Сначала настройте адрес API и административный токен.");let r=await fetch(apiBase.replace(/\/$/,"")+path,{...opts,headers:{Authorization:"Bearer "+adminToken,...(opts.headers||{})}});if(!r.ok){let msg="HTTP "+r.status;try{let d=await r.json();msg=d.detail||msg}catch{}throw Error(msg)}return r.status===204?null:r.json()}
 function status(text,ok=false){$("connectionState").textContent=text;$("connectionState").className="pill"+(ok?" green":"")}
 $("saveConnection").onclick=()=>{apiBase=$("apiBase").value.trim();adminToken=$("adminToken").value.trim();if(!apiBase||!adminToken){$("connectionMessage").textContent="Укажите адрес API и токен.";return}status("API настроен",true);$("connectionMessage").textContent="Настройки действуют только в этой вкладке и не сохраняются в localStorage.";log("Настроено подключение к API");};
