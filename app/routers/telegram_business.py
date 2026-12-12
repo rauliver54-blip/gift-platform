@@ -3,8 +3,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 
 from app.config import settings
 from app.database import get_business_connection, list_business_connections
@@ -30,7 +30,7 @@ async def connections() -> dict[str, Any]:
 
 
 @router.get("/connections/{connection_id}/gifts", response_model=GiftList)
-async def gifts(connection_id: str, offset: str = "", limit: int = Field(default=50, ge=1, le=100)) -> GiftList:
+async def gifts(connection_id: str, offset: str = Query(default="", max_length=512), limit: int = Query(default=50, ge=1, le=100)) -> GiftList:
     if not settings.database_url:
         raise HTTPException(status_code=503, detail="Database storage is not configured")
     connection = await asyncio.to_thread(get_business_connection, connection_id)
