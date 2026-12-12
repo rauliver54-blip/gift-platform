@@ -43,6 +43,42 @@ async def dashboard() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
 
 
+@app.get("/api/system/status", tags=["system"])
+async def system_status() -> dict[str, object]:
+    """Expose configuration readiness without returning any secret values."""
+    return {
+        "status": "ok",
+        "telegram_api_configured": bool(settings.telegram_api_id and settings.telegram_api_hash),
+        "database_configured": bool(settings.database_url),
+        "session_encryption_configured": bool(settings.session_encryption_key),
+        "admin_token_configured": bool(settings.admin_api_token),
+        "features": {
+            "local_url_analysis": True,
+            "telegram_qr_authorization": bool(
+                settings.telegram_api_id
+                and settings.telegram_api_hash
+                and settings.database_url
+                and settings.session_encryption_key
+                and settings.admin_api_token
+            ),
+            "gift_inventory": bool(
+                settings.telegram_api_id
+                and settings.telegram_api_hash
+                and settings.database_url
+                and settings.session_encryption_key
+                and settings.admin_api_token
+            ),
+            "session_inventory": bool(
+                settings.telegram_api_id
+                and settings.telegram_api_hash
+                and settings.database_url
+                and settings.session_encryption_key
+                and settings.admin_api_token
+            ),
+        },
+    }
+
+
 @app.get("/health", tags=["system"])
 async def health() -> dict[str, str]:
     return {"status": "ok", "environment": settings.app_env}
