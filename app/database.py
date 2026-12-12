@@ -99,3 +99,40 @@ def get_business_connection(connection_id: str) -> dict | None:
             FROM telegram_business_connections WHERE connection_id=%s
         """, (connection_id,)).fetchone()
     return dict(row) if row else None
+
+
+def create_gift_transfer_event(connection_id: str, owned_gift_id: str, recipient_id: int,
+                               star_count: int) -> bool:
+    """Reserve a single transfer attempt; unique key prevents duplicate submissions."""
+    with _connect() as conn:
+        row = conn.execute("""
+            INSERT INTO telegram_gift_transfer_events
+                (connection_id, owned_gift_id, recipient_id, star_count, status)
+            VALUES (%s, %s, %s, %s, 'pending')
+            ON CONFLICT (connection_id, owned_gift_id) DO NOTHING
+            RETURNING id
+        """, (connection_id, owned_gift_id, recipient_id, star_count)).fetchone()
+    return row is not None
+
+
+def finish_gift_transfer_event(connection_id: str, owned_gift_id: str,
+                               status: str, telegram_result: str | None = None) -> None:
+    if status not in {"succeeded", "failed"}:
+        raise ValueError("Invalid transfer event status")
+    with _connect() as conn:
+        conn.execute("""
+            UPDATE telegram_gift_transfer_events
+            SET status=%s, telegram_result=%s, finished_at=NOW()
+            WHERE connection_id=%s AND owned_gift_id=%s AND status='pending'
+        """, (status, telegram_result, connection_id, owned_gift_id))
+
+
+def list_gift_transfer_events(limit: int = 100) -> list[dict]:
+    with _connect() as conn:
+        rows = conn.execute("""
+            SELECT connection_id, owned_gift_id, recipient_id, star_count,
+                   status, telegram_result, created_at, finished_at
+            FROM telegram_gift_transfer_events
+            ORDER BY created_at DESC LIMIT %s
+        """, (limit,)).fetchall()
+    return [dict(row) for row in rows]
