@@ -4,12 +4,12 @@ A Telegram gift-management service backend.
 
 ## Current scope
 
-- FastAPI backend and health endpoint
-- Admin-protected QR authorization flow for a Telegram user account
+- FastAPI backend, health endpoint, and responsive Security Research dashboard
+- Admin-protected QR authorization flow for a Telegram test account
 - Fernet-encrypted Telegram sessions stored in PostgreSQL
 - Read-only inventory of gifts owned by the connected account
 - Paginated gift listing, including collectible and standard gift types
-- No gift transfer, sale, conversion, or other gift-changing operation
+- Local passive URL analysis and read-only session inventory\n- No gift transfer, sale, conversion, credential collection, or session interception
 
 ## Database-backed session storage
 
