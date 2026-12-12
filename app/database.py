@@ -35,6 +35,20 @@ def initialize_database() -> None:
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS telegram_gift_transfer_events (
+                id BIGSERIAL PRIMARY KEY,
+                connection_id TEXT NOT NULL,
+                owned_gift_id TEXT NOT NULL,
+                recipient_id BIGINT NOT NULL,
+                star_count INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL,
+                telegram_result TEXT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                finished_at TIMESTAMPTZ,
+                UNIQUE (connection_id, owned_gift_id)
+            )
+        """)
 
 
 def register_bot_user(telegram_user_id: int, chat_id: int, username: str | None,
