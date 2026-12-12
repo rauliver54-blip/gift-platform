@@ -27,6 +27,57 @@ def initialize_database() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS telegram_bot_users (
+                telegram_user_id BIGINT PRIMARY KEY,
+                chat_id BIGINT NOT NULL,
+                username TEXT,
+                first_name TEXT,
+                last_name TEXT,
+                first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+            """
+        )
+
+
+def register_bot_user(
+    telegram_user_id: int,
+    chat_id: int,
+    username: str | None,
+    first_name: str | None,
+    last_name: str | None,
+) -> None:
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO telegram_bot_users
+                (telegram_user_id, chat_id, username, first_name, last_name)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (telegram_user_id) DO UPDATE SET
+                chat_id = EXCLUDED.chat_id,
+                username = EXCLUDED.username,
+                first_name = EXCLUDED.first_name,
+                last_name = EXCLUDED.last_name,
+                last_seen_at = NOW()
+            """,
+            (telegram_user_id, chat_id, username, first_name, last_name),
+        )
+
+
+def list_bot_users() -> list[dict]:
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT telegram_user_id, chat_id, username, first_name, last_name,
+                   first_seen_at, last_seen_at
+            FROM telegram_bot_users
+            ORDER BY last_seen_at DESC
+            LIMIT 500
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
 
 
 def save_encrypted_session(session_id: str, encrypted_session: bytes) -> None:
