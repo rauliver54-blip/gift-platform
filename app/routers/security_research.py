@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from telethon import TelegramClient, functions
 from telethon.errors import RPCError
@@ -9,10 +9,12 @@ from telethon.sessions import StringSession
 
 from app.config import settings
 from app.routers.telegram_auth import auth_manager
+from app.security import require_admin
 
 router = APIRouter(
     prefix="/api/security",
     tags=["security-research"],
+    dependencies=[Depends(require_admin)],
 )
 
 
