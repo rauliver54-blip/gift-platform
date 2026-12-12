@@ -1,7 +1,10 @@
 import asyncio
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI\nfrom fastapi.responses import FileResponse\nfrom fastapi.staticfiles import StaticFiles\nfrom pathlib import Path
+from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 
 from app.config import settings
 from app.database import initialize_database
@@ -29,7 +32,15 @@ app = FastAPI(
 
 app.include_router(telegram_auth_router)
 app.include_router(telegram_gifts_router)
-app.include_router(security_research_router)\n\nSTATIC_DIR = Path(__file__).resolve().parent.parent / "static"\napp.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")\n\n\n@app.get("/", include_in_schema=False)\nasync def dashboard() -> FileResponse:\n    return FileResponse(STATIC_DIR / "index.html")
+app.include_router(security_research_router)
+
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+@app.get("/", include_in_schema=False)
+async def dashboard() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")
 
 
 @app.get("/health", tags=["system"])
