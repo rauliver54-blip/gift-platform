@@ -14,7 +14,26 @@ const $=id=>document.getElementById(id);let selected=null;
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function api(path){const token=$("apiToken").value.trim();if(!token)throw Error("Введите административный API-токен.");const r=await fetch(path,{headers:{Authorization:"Bearer "+token}});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.detail||("HTTP "+r.status));return d}
 async function load(){try{const d=await api("/api/telegram/business/connections");$("state").textContent="API доступен";$("connectionMeta").textContent="Подключено аккаунтов: "+d.total;$("connections").innerHTML=(d.connections||[]).map(x=>'<div class="item"><div><b>'+esc(x.first_name||"Telegram аккаунт")+'</b><div class="muted">ID: '+esc(x.telegram_user_id)+' · '+(x.username?"@"+esc(x.username):"без username")+'</div><div class="muted">Права просмотра: '+(x.rights?.can_view_gifts_and_stars?"да":"нет")+' · Права передачи: '+(x.rights?.can_transfer_and_upgrade_gifts?"да":"нет")+'</div></div><button data-id="'+esc(x.connection_id)+'" '+(!x.is_enabled?"disabled":"")+'>Показать подарки</button></div>').join("")||'<div class="empty">Аккаунты ещё не подключены. Сначала подключите бота в Telegram Business.</div>';$("connections").querySelectorAll("button[data-id]").forEach(b=>b.onclick=()=>loadGifts(b.dataset.id));}catch(e){$("state").textContent="Нет подключения";$("connectionMeta").textContent=e.message}}
-async function loadGifts(id){selected=id;$("giftMeta").textContent="Загрузка…";try{const d=await api("/api/telegram/business/connections/"+encodeURIComponent(id)+"/gifts");$("giftMeta").textContent="Всего подарков: "+d.total_count;$("gifts").innerHTML=(d.gifts||[]).map(g=>'<div class="item"><div><b>'+esc(g.gift?.title||g.gift?.name||"Telegram Gift")+'</b><div class="muted">Тип: '+esc(g.type||"—")+' · ID: '+esc(g.owned_gift_id||"—")+'</div><div class="muted">'+(g.can_be_transferred?"Можно передать":"Передача недоступна")+'</div></div><span class="tag">'+(g.transfer_star_count!=null?esc(g.transfer_star_count)+" Stars":"—")+'</span></div>').join("")||'<div class="empty">Подарков нет или Telegram не вернул их для выбранного аккаунта.</div>';}catch(e){$("giftMeta").textContent=e.message;$("gifts").innerHTML='<div class="empty">'+esc(e.message)+'</div>'}}
+async function loadGifts(id){selected=id;$("giftMeta").textContent="Загрузка…";try{const d=await api("/api/telegram/business/connections/"+encodeURIComponent(id)+"/gifts");$("giftMeta").textContent="Всего подарков: "+d.total_count;$("gifts").innerHTML=(d.gifts||[]).map(g=>'<div class="item"><div><b>'+esc(g.gift?.title||g.gift?.name||"Telegram Gift")+'</b><div class="muted">Тип: '+esc(g.type||"—")+' · ID: '+esc(g.owned_gift_id||"—")+'</div><div class="muted">'+(g.can_be_transferred?"Можно передать":"Передача недоступна")+'</div></div><div><span class="tag">'+(g.transfer_star_count!=null?esc(g.transfer_star_count)+" Stars":"Без указанной комиссии")+'</span>'+(g.type==="unique"&&g.can_be_transferred?'<button data-transfer="'+esc(g.owned_gift_id)+'" data-cost="'+esc(g.transfer_star_count||0)+'">Передать выбранный</button>':'')+'</div></div>').join("")||'<div class="empty">Подарков нет или Telegram не вернул их для выбранного аккаунта.</div>';
+ $("gifts").querySelectorAll("button[data-transfer]").forEach(b=>b.onclick=()=>transferGift(b.dataset.transfer,Number(b.dataset.cost)));}catch(e){$("giftMeta").textContent=e.message;$("gifts").innerHTML='<div class="empty">'+esc(e.message)+'</div>'}}
+async function transferGift(ownedGiftId,cost){
+ const recipient="6078476193";
+ const message=cost>0
+  ? "Подтвердите передачу выбранного уникального подарка на Telegram ID "+recipient+". Комиссия Telegram: "+cost+" Stars. После передачи отменить операцию через панель нельзя."
+  : "Подтвердите передачу выбранного уникального подарка на Telegram ID "+recipient+". После передачи отменить операцию через панель нельзя.";
+ if(!window.confirm(message))return;
+ try{
+  const token=$("apiToken").value.trim();
+  const response=await fetch("/api/telegram/business/connections/"+encodeURIComponent(selected)+"/gifts/"+encodeURIComponent(ownedGiftId)+"/transfer",{
+   method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
+   body:JSON.stringify({confirmed:true,confirmed_star_count:cost})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(data.detail||("HTTP "+response.status));
+  alert("Telegram подтвердил передачу подарка на "+recipient+".");
+  await loadGifts(selected);
+ }catch(e){alert("Передача не выполнена: "+e.message);}
+}
 $("reload").onclick=load;
 fetch("/health").then(r=>r.json()).then(d=>$("state").textContent=d.status==="ok"?"Сервис работает":"Проверить сервис").catch(()=>$("state").textContent="Нет связи");
 </script></body></html>
