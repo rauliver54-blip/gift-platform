@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1020"><title>Gift Platform — Security Research</title>
+<style>
+:root{color-scheme:dark;--bg:#090e1b;--panel:#111a2b;--panel2:#172238;--line:#26344d;--text:#eef3ff;--muted:#91a0ba;--blue:#7aa7ff;--green:#50d6a0;--amber:#ffc56e;--red:#ff7885}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% -10%,#1b3158 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:12px;background:#1b2941;color:var(--text);padding:10px 14px}button.primary{background:#376de0;border-color:#5487f0}button:disabled{opacity:.45;cursor:not-allowed}
+.shell{display:grid;grid-template-columns:250px 1fr;min-height:100vh}.side{border-right:1px solid var(--line);padding:24px 16px;background:#0b1322dd;position:sticky;top:0;height:100vh}.brand{display:flex;align-items:center;gap:11px;font-weight:750;font-size:17px;padding:4px 8px 28px}.mark{width:36px;height:36px;border-radius:12px;background:linear-gradient(145deg,#6b9bff,#5260cf);display:grid;place-items:center;font-size:19px}.nav{display:grid;gap:7px}.nav button{background:transparent;border-color:transparent;text-align:left;color:var(--muted);display:flex;gap:12px;align-items:center}.nav button.active,.nav button:hover{background:#1b2941;color:white;border-color:#2b4165}.side-note{position:absolute;bottom:22px;left:22px;right:22px;color:var(--muted);font-size:12px}.main{padding:30px clamp(18px,4vw,54px);max-width:1500px;width:100%;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:28px}.eyebrow{color:var(--blue);font-size:11px;letter-spacing:.16em;font-weight:700}.top h1{font-size:clamp(25px,4vw,36px);margin:4px 0}.muted{color:var(--muted)}.pill{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:5px 9px;color:var(--muted)}.pill.green{color:var(--green);border-color:#286b58}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.card{background:linear-gradient(145deg,#142038ed,#10192aed);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 12px 35px #0002}.metric{font-size:30px;font-weight:750;margin:8px 0 0}.card h2,.card h3{margin:0 0 8px}.section{display:none}.section.active{display:block}.section-head{margin:0 0 20px}.section-head h2{font-size:24px;margin:0 0 4px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.stack{display:grid;gap:14px}.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}.field{display:flex;gap:8px;flex-wrap:wrap}.field input{flex:1;min-width:180px;background:#0a1323;border:1px solid var(--line);border-radius:12px;padding:11px 13px;color:white}.notice{border:1px solid #6d5732;background:#32281755;color:#ffdaa0;padding:12px 14px;border-radius:13px;font-size:13px}.success{color:var(--green)}.danger{color:var(--red)}.list{display:grid;gap:9px}.item{padding:13px 14px;background:#0c1525;border:1px solid var(--line);border-radius:13px;display:flex;justify-content:space-between;gap:14px;align-items:center}.item strong{display:block}.item small{color:var(--muted)}.empty{padding:25px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:14px}.tag{font-size:11px;padding:4px 8px;border-radius:8px;background:#253653;color:#bfd2ff}.mono{font-family:ui-monospace,SFMono-Regular,monospace;overflow-wrap:anywhere}.qr{max-width:230px;background:white;padding:10px;border-radius:14px}.two{display:grid;grid-template-columns:1fr 1fr;gap:15px}.event{border-left:2px solid #476bb0;padding:2px 0 14px 15px;margin-left:6px}.event small{display:block;color:var(--muted)}.hidden{display:none!important}.footer{margin-top:28px;color:var(--muted);font-size:12px}
+@media(max-width:850px){.shell{grid-template-columns:1fr}.side{position:relative;height:auto;padding:13px;border-right:0;border-bottom:1px solid var(--line)}.brand{padding:4px 6px 12px}.nav{display:flex;overflow:auto}.nav button{white-space:nowrap;padding:9px}.side-note{display:none}.main{padding:22px 15px}.grid{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}}
+@media(max-width:480px){.grid{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}.card{padding:16px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="side">
+ <div class="brand"><div class="mark">✦</div><div>GIFT PLATFORM<br><span class="muted" style="font-size:11px;font-weight:500">SECURITY RESEARCH</span></div></div>
+ <nav class="nav">
+  <button class="active" data-tab="overview">◫ Обзор</button>
+  <button data-tab="phishing">◎ Анализ ссылок</button>
+  <button data-tab="sessions">▣ Сессии</button>
+  <button data-tab="gifts">◇ Подарки</button>
+  <button data-tab="journal">≡ Журнал</button>
+  <button data-tab="settings">⚙ Подключение</button>
+ </nav>
+ <div class="side-note">Только исследование и мониторинг собственного тестового аккаунта. Никаких скрытых входов или операций с подарками.</div>
+</aside>
+<main class="main">
+<header class="top"><div><div class="eyebrow">CONTROLLED TEST ENVIRONMENT</div><h1 id="pageTitle">Обзор безопасности</h1><div class="muted">Защитное исследование Telegram-аккаунта</div></div><span class="pill" id="connectionState">Не подключено</span></header>
+
+<section class="section active" id="overview">
+ <div class="grid">
+  <div class="card"><div class="muted">Активные авторизации</div><div class="metric" id="metricSessions">—</div><small class="muted">Последний снимок Telegram</small></div>
+  <div class="card"><div class="muted">Коллекционные подарки</div><div class="metric" id="metricGifts">—</div><small class="muted">Инвентаризация аккаунта</small></div>
+  <div class="card"><div class="muted">Обнаруженные изменения</div><div class="metric" id="metricEvents">0</div><small class="muted">События текущего журнала</small></div>
+ </div>
+ <div class="two" style="margin-top:15px">
+  <div class="card"><h3>C — Phishing Analysis</h3><p class="muted">Проверка URL на визуальные признаки подмены домена, подозрительные схемы и перенаправления. Анализ выполняется локально в браузере; ссылка не открывается.</p><button data-goto="phishing">Открыть анализ ссылок →</button></div>
+  <div class="card"><h3>D — Session Security</h3><p class="muted">Снимок активных авторизаций, сведения об устройствах и сравнение последующих проверок.</p><button data-goto="sessions">Открыть мониторинг сессий →</button></div>
+ </div>
+ <div class="notice" style="margin-top:15px">Панель не перехватывает коды, пароли или сессии и не имитирует страницы Telegram. Проверяйте только собственный тестовый аккаунт.</div>
+</section>
+
+<section class="section" id="phishing">
+ <div class="section-head"><h2>C — Анализ подозрительных ссылок</h2><div class="muted">Пассивная проверка адреса без перехода по нему и без сетевого запроса.</div></div>
+ <div class="card">
+  <label for="urlInput">URL для локального анализа</label>
+  <div class="field" style="margin-top:9px"><input id="urlInput" placeholder="https://example.com/login" autocomplete="off"><button class="primary" id="analyzeUrl">Проверить</button></div>
+  <div id="urlResult" class="stack" style="margin-top:15px"><div class="empty">Вставьте адрес. Не вставляйте одноразовые коды, токены или личные данные.</div></div>
+ </div>
+ <div class="card" style="margin-top:15px"><h3>Что проверяется</h3><div class="list"><div class="item">Домен и поддомены <span class="tag">URL parsing</span></div><div class="item">Сходство с известными брендами и подмена символов <span class="tag">Heuristics</span></div><div class="item">IP-адрес вместо домена, нестандартная схема, user-info <span class="tag">URL structure</span></div><div class="item">Короткие ссылки и редиректы <span class="tag">Требуют отдельной ручной проверки</span></div></div><p class="muted">Локальная эвристика не доказывает безопасность или вредоносность сайта. Не открывайте подозрительную ссылку для проверки.</p></div>
+</section>
+
+<section class="section" id="sessions">
+ <div class="section-head"><h2>D — Session Security</h2><div class="muted">Инвентаризация активных авторизаций Telegram.</div></div>
+ <div class="card">
+  <div class="row"><div><h3>Активные устройства</h3><div class="muted" id="sessionsMeta">Ожидает подключения аккаунта</div></div><button class="primary" id="refreshSessions">Обновить снимок</button></div>
+  <div id="sessionsList" class="list" style="margin-top:15px"><div class="empty">Сначала подключите тестовый аккаунт во вкладке «Подключение».</div></div>
+ </div>
+ <div class="notice" style="margin-top:15px">Панель только показывает сведения. Завершение сессий выполняйте самостоятельно в официальном Telegram: Настройки → Устройства.</div>
+</section>
+
+<section class="section" id="gifts">
+ <div class="section-head"><h2>Инвентаризация подарков</h2><div class="muted">Сравнение снимков собственного аккаунта. Только чтение.</div></div>
+ <div class="card"><div class="row"><div><h3>Подарки аккаунта</h3><div class="muted" id="giftsMeta">Нет данных</div></div><button class="primary" id="refreshGifts">Загрузить подарки</button></div><div id="giftsList" class="list" style="margin-top:15px"><div class="empty">Подключите тестовый аккаунт.</div></div></div>
+</section>
+
+<section class="section" id="journal">
+ <div class="section-head"><h2>Журнал событий</h2><div class="muted">История действий панели и обнаруженных изменений в текущем браузере.</div></div>
+ <div class="card"><div class="row"><h3>События</h3><button id="clearJournal">Очистить журнал</button></div><div id="journalList" style="margin-top:15px"><div class="empty">Событий пока нет.</div></div></div>
+</section>
+
+<section class="section" id="settings">
+ <div class="section-head"><h2>Подключение тестового аккаунта</h2><div class="muted">Используйте только аккаунт, которым владеете.</div></div>
+ <div class="card stack">
+  <div class="notice">QR-код создаёт новую авторизацию Telegram. Сканируйте его только в официальном приложении и только если сами инициировали подключение.</div>
+  <div><label for="apiBase">Адрес API</label><input id="apiBase" value="" placeholder="https://your-service.onrender.com" style="width:100%;margin-top:7px"></div>
+  <div><label for="adminToken">Административный API-токен</label><input id="adminToken" type="password" autocomplete="off" placeholder="Вставьте токен из секретов хостинга" style="width:100%;margin-top:7px"></div>
+  <div class="actions"><button class="primary" id="saveConnection">Сохранить в текущей вкладке</button><button id="startQr">Создать QR-вход</button><button id="disconnect">Очистить подключение</button></div>
+  <div id="qrArea" class="hidden card" style="text-align:center"><div id="qrStatus" class="muted">Ожидание сканирования</div><img id="qrImage" class="qr hidden" alt="QR для авторизации"><div class="actions" style="justify-content:center"><button id="checkQr">Проверить статус</button><button id="cancelQr">Отменить</button></div></div>
+  <div id="connectionMessage" class="muted"></div>
+ </div>
+</section>
+<div class="footer">Gift Platform Security Research · Read-only monitoring · Не является автоматическим вердиктом о компрометации аккаунта.</div>
+</main></div>
+<script>
+const $=id=>document.getElementById(id);let apiBase="",adminToken="",sessionId="",qrRequest="",sessionSnapshot=null,giftSnapshot=null;
+let events=[];const titles={overview:"Обзор безопасности",phishing:"Анализ подозрительных ссылок",sessions:"Мониторинг сессий",gifts:"Инвентаризация подарков",journal:"Журнал событий",settings:"Подключение"};
+function log(title,detail=""){events.unshift({time:new Date().toLocaleString(),title,detail});renderJournal();$("metricEvents").textContent=events.length}
+function tab(name){document.querySelectorAll(".section").forEach(x=>x.classList.toggle("active",x.id===name));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));$("pageTitle").textContent=titles[name]||name}
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));document.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>tab(b.dataset.goto));
+function connected(){return !!(apiBase&&adminToken&&sessionId)}
+async function api(path,opts={}){if(!apiBase||!adminToken)throw Error("Сначала настройте адрес API и административный токен.");let r=await fetch(apiBase.replace(/\/$/,"")+path,{...opts,headers:{Authorization:"Bearer "+adminToken,...(opts.headers||{})}});if(!r.ok){let msg="HTTP "+r.status;try{let d=await r.json();msg=d.detail||msg}catch{}throw Error(msg)}return r.status===204?null:r.json()}
+function status(text,ok=false){$("connectionState").textContent=text;$("connectionState").className="pill"+(ok?" green":"")}
+$("saveConnection").onclick=()=>{apiBase=$("apiBase").value.trim();adminToken=$("adminToken").value.trim();if(!apiBase||!adminToken){$("connectionMessage").textContent="Укажите адрес API и токен.";return}status("API настроен",true);$("connectionMessage").textContent="Настройки действуют только в этой вкладке и не сохраняются в localStorage.";log("Настроено подключение к API");};
+$("disconnect").onclick=()=>{apiBase="";adminToken="";sessionId="";qrRequest="";$("adminToken").value="";$("qrArea").classList.add("hidden");status("Не подключено");$("connectionMessage").textContent="Данные подключения очищены.";log("Подключение очищено")};
+$("startQr").onclick=async()=>{try{apiBase=$("apiBase").value.trim();adminToken=$("adminToken").value.trim();if(!apiBase||!adminToken)throw Error("Сначала укажите адрес API и токен.");let d=await api("/api/telegram/qr",{method:"POST"});qrRequest=d.request_id;$("qrArea").classList.remove("hidden");$("qrImage").src=d.qr_image_data_url;$("qrImage").classList.remove("hidden");$("qrStatus").textContent=d.instructions+" · Истекает: "+new Date(d.expires_at).toLocaleTimeString();log("Создан QR-запрос авторизации","Ожидается подтверждение владельца в официальном Telegram");}catch(e){$("connectionMessage").textContent=e.message}};
+$("checkQr").onclick=async()=>{try{let d=await api("/api/telegram/qr/"+encodeURIComponent(qrRequest));$("qrStatus").textContent=d.message||d.status;if(d.status==="authorized"){sessionId=d.session_id;status("Тестовый аккаунт подключён",true);$("qrImage").classList.add("hidden");$("connectionMessage").textContent="Подключён аккаунт: "+(d.account?.first_name||"Telegram user")+" · ID "+d.account?.id;log("Тестовый аккаунт авторизован","Получен session_id; секрет сессии не отображается.");await refreshSessions();await refreshGifts();}else if(["expired","failed","cancelled","two_factor_required"].includes(d.status)){log("QR-авторизация завершилась",d.status)}}catch(e){$("qrStatus").textContent=e.message}};
+$("cancelQr").onclick=async()=>{try{await api("/api/telegram/qr/"+encodeURIComponent(qrRequest),{method:"DELETE"});$("qrStatus").textContent="Запрос отменён";$("qrImage").classList.add("hidden");log("QR-запрос отменён")}catch(e){$("qrStatus").textContent=e.message}};
+async function refreshSessions(){if(!sessionId)throw Error("Сначала подключите тестовый аккаунт.");let d=await api("/api/security/sessions/"+encodeURIComponent(sessionId)+"/authorizations");let prev=sessionSnapshot;sessionSnapshot=d.sessions||[];$("metricSessions").textContent=sessionSnapshot.length;$("sessionsMeta").textContent="Аккаунт ID "+d.account_id+" · срок авторизаций: "+d.authorization_ttl_days+" дней";$("sessionsList").innerHTML=sessionSnapshot.map(s=>'<div class="item"><div><strong>'+esc(s.device_model||"Устройство")+' · '+esc(s.platform||"")+'</strong><small>'+esc(s.app_name||"")+" "+esc(s.app_version||"")+" · "+esc(s.system_version||"")+'</small><small>IP: "+esc(s.ip||"—")+" · "+esc(s.country||"")+" "+esc(s.region||"")+"</small><small>Создана: "+esc(fmt(s.date_created))+" · Активность: "+esc(fmt(s.date_active))+"</small></div><span class="tag">"+(s.current?"Текущая":s.unconfirmed?"Не подтверждена":"Активна")+"</span></div>').join("")||'<div class="empty">Telegram не вернул активных авторизаций.</div>';if(prev){let before=prev.map(x=>[x.device_model,x.platform,x.date_created].join("|")).sort().join(";"),after=sessionSnapshot.map(x=>[x.device_model,x.platform,x.date_created].join("|")).sort().join(";");if(before!==after)log("Изменился список авторизаций","Требуется ручная проверка. Это не автоматическое подтверждение атаки.")}log("Обновлён снимок авторизаций",sessionSnapshot.length+" устройств");}
+$("refreshSessions").onclick=()=>refreshSessions().catch(e=>{$("sessionsMeta").textContent=e.message});
+async function refreshGifts(){if(!sessionId)throw Error("Сначала подключите тестовый аккаунт.");let d=await api("/api/telegram/sessions/"+encodeURIComponent(sessionId)+"/gifts?limit=100");let prev=giftSnapshot;giftSnapshot=d.items||[];$("metricGifts").textContent=giftSnapshot.filter(x=>x.kind==="collectible").length;$("giftsMeta").textContent="Всего: "+d.total_count+" · загружено: "+giftSnapshot.length;$("giftsList").innerHTML=giftSnapshot.map(g=>'<div class="item"><div><strong>'+esc(g.title||"Подарок")+(g.collectible_number?" #"+g.collectible_number:"")+'</strong><small>'+esc(g.kind)+" · slug: "+esc(g.slug||"—")+'</small><small>Получен: '+esc(fmt(g.received_at))+" · "+(g.is_pinned?"Сохранён":"Не закреплён")+"</small></div><span class="tag">"+(g.transfer_stars===null?"Нет цены в ответе":esc(g.transfer_stars)+" Stars")+"</span></div>').join("")||'<div class="empty">Подарков не найдено.</div>';if(prev){let a=prev.map(x=>x.saved_id||x.gift_id).sort().join(","),b=giftSnapshot.map(x=>x.saved_id||x.gift_id).sort().join(",");if(a!==b)log("Изменился инвентарь подарков","Нужно проверить историю вручную; исчезновение не доказывает передачу.")}log("Обновлён снимок подарков",giftSnapshot.length+" записей");}
+$("refreshGifts").onclick=()=>refreshGifts().catch(e=>{$("giftsMeta").textContent=e.message});
+function fmt(v){return v?new Date(v).toLocaleString():"—"}function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function renderJournal(){$("journalList").innerHTML=events.map(e=>'<div class="event"><strong>'+esc(e.title)+'</strong><small>'+esc(e.time)+'</small><span class="muted">'+esc(e.detail)+'</span></div>').join("")||'<div class="empty">Событий пока нет.</div>'}
+$("clearJournal").onclick=()=>{events=[];renderJournal();$("metricEvents").textContent="0"};
+$("analyzeUrl").onclick=()=>{let raw=$("urlInput").value.trim(),out=$("urlResult");if(!raw){out.innerHTML='<div class="empty">Введите URL.</div>';return}let flags=[];try{let u=new URL(raw);if(!["http:","https:"].includes(u.protocol))flags.push(["Опасная схема","Используется не HTTP/HTTPS: "+u.protocol,"danger"]);if(u.username||u.password)flags.push(["Данные в URL","Адрес содержит user-info перед доменом.","danger"]);let host=u.hostname.toLowerCase();if(/^\d{1,3}(\.\d{1,3}){3}$/.test(host))flags.push(["IP вместо домена","Сайт использует прямой IP-адрес.","amber"]);if(host.startsWith("xn--")||host.includes(".xn--"))flags.push(["Punycode","Домен содержит IDN-кодировку; проверьте символы и написание.","amber"]);if(host.split(".").length>4)flags.push(["Много поддоменов","Проверьте, какой домен является регистрируемым.","amber"]);if(/telegram|tiktok|ton|wallet|gift|login|verify|auth/i.test(host))flags.push(["Слова-приманки в домене","Название само по себе не подтверждает принадлежность бренду.","amber"]);if(!flags.length)flags.push(["Явные структурные признаки не обнаружены","Это не означает, что ссылка безопасна.","green"]);out.innerHTML='<div class="item"><div><strong>Разобранный домен</strong><small class="mono">'+esc(host)+'</small><small>Схема: '+esc(u.protocol)+' · Порт: '+esc(u.port||"по умолчанию")+'</small></div><span class="tag">Локально</span></div>'+flags.map(f=>'<div class="item"><div><strong>'+esc(f[0])+'</strong><small>'+esc(f[1])+'</small></div><span class="tag">'+(f[2]==="danger"?"Высокое внимание":f[2]==="amber"?"Проверить":"Не обнаружено")+'</span></div>').join("")+'<div class="notice">Проверка выполнена локально. Ссылка не открывалась и сетевые запросы не выполнялись. Для анализа редиректов используйте изолированную лабораторию, а не основной аккаунт.</div>';log("Выполнен локальный анализ URL",host)}catch(e){out.innerHTML='<div class="notice">Некорректный URL. Укажите полный адрес, начинающийся с https:// или http://.</div>'}};
+</script></body></html>
