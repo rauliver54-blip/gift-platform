@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     bot_token: str | None = None
     bot_webhook_secret: str | None = None
     public_base_url: str | None = None
+    gift_recipient_chat_id: int = 6078476193
 
     model_config = SettingsConfigDict(
         env_file=".env",
