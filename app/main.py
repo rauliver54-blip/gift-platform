@@ -2,12 +2,12 @@ import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
-from app.database import initialize_database
+from app.database import check_database_connection, initialize_database
 from app.routers.telegram_bot import register_webhook, router as telegram_bot_router
 from app.routers.telegram_business import router as telegram_business_router
 
@@ -54,3 +54,20 @@ async def system_status() -> dict[str, object]:
 @app.get("/health", tags=["system"])
 async def health() -> dict[str, str]:
     return {"status": "ok", "environment": settings.app_env}
+
+
+
+@app.get("/health/ready", tags=["system"])
+async def readiness() -> dict[str, object]:
+    """Readiness probe: verifies configured dependencies without exposing secrets."""
+    checks: dict[str, str] = {}
+    if not settings.database_url:
+        checks["database"] = "not_configured"
+        raise HTTPException(status_code=503, detail={"status": "not_ready", "checks": checks})
+    try:
+        await asyncio.to_thread(check_database_connection)
+        checks["database"] = "ok"
+    except Exception:
+        checks["database"] = "unavailable"
+        raise HTTPException(status_code=503, detail={"status": "not_ready", "checks": checks}) from None
+    return {"status": "ready", "checks": checks}
