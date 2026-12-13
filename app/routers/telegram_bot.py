@@ -65,11 +65,13 @@ async def telegram_webhook(
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid Content-Length") from None
 
-    body = await request.body()
-    if len(body) > MAX_WEBHOOK_BODY_BYTES:
-        raise HTTPException(status_code=413, detail="Webhook payload too large")
+    body_buffer = bytearray()
+    async for chunk in request.stream():
+        body_buffer.extend(chunk)
+        if len(body_buffer) > MAX_WEBHOOK_BODY_BYTES:
+            raise HTTPException(status_code=413, detail="Webhook payload too large")
     try:
-        update = json.loads(body)
+        update = json.loads(bytes(body_buffer))
     except (json.JSONDecodeError, UnicodeDecodeError):
         raise HTTPException(status_code=400, detail="Invalid webhook JSON") from None
     if not isinstance(update, dict):
