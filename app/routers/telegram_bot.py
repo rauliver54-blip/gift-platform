@@ -16,6 +16,7 @@ from app.security import require_admin
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/telegram/bot", tags=["telegram-bot"])
 WEBHOOK_PATH = "/api/telegram/bot/webhook"
+MAX_WEBHOOK_BODY_BYTES = 1_048_576
 
 
 def telegram_request(method: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -56,9 +57,23 @@ async def telegram_webhook(
     expected = settings.bot_webhook_secret
     if not expected or not secret_header or not secrets.compare_digest(secret_header, expected):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
-    update = await request.json()
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > MAX_WEBHOOK_BODY_BYTES:
+                raise HTTPException(status_code=413, detail="Webhook payload too large")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid Content-Length") from None
+
+    body = await request.body()
+    if len(body) > MAX_WEBHOOK_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="Webhook payload too large")
+    try:
+        update = json.loads(body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise HTTPException(status_code=400, detail="Invalid webhook JSON") from None
     if not isinstance(update, dict):
-        return {"ok": True}
+        raise HTTPException(status_code=400, detail="Webhook payload must be a JSON object")
 
     business = update.get("business_connection")
     if isinstance(business, dict) and settings.database_url:
