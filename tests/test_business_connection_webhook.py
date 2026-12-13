@@ -55,6 +55,28 @@ class BusinessConnectionWebhookTests(unittest.TestCase):
         self.assertEqual(result, {"ok": True})
         save.assert_called_once_with(update["business_connection"])
 
+    def test_business_update_is_not_acknowledged_without_database(self):
+        update = {
+            "business_connection": {
+                "id": "business-connection-id",
+                "user": {"id": 123456},
+                "user_chat_id": 123456,
+                "is_enabled": True,
+                "rights": {},
+            }
+        }
+
+        with (
+            patch.object(settings, "bot_webhook_secret", "webhook-secret"),
+            patch.object(settings, "database_url", None),
+            patch("app.routers.telegram_bot.save_business_connection") as save,
+        ):
+            with self.assertRaises(Exception) as raised:
+                asyncio.run(telegram_webhook(make_request(update), "webhook-secret"))
+
+        self.assertEqual(getattr(raised.exception, "status_code", None), 503)
+        save.assert_not_called()
+
     def test_revoked_business_connection_is_also_persisted(self):
         update = {
             "business_connection": {
