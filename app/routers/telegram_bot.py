@@ -78,7 +78,10 @@ async def telegram_webhook(
         raise HTTPException(status_code=400, detail="Webhook payload must be a JSON object")
 
     business = update.get("business_connection")
-    if isinstance(business, dict) and settings.database_url:
+    if isinstance(business, dict):
+        if not settings.database_url:
+            logger.error("Cannot persist Telegram Business connection: database is not configured")
+            raise HTTPException(status_code=503, detail="Business connection storage is not configured")
         try:
             await asyncio.to_thread(save_business_connection, business)
         except Exception:
