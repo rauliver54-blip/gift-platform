@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
 from app.config import settings
-from app.database import list_bot_users, register_bot_user
+from app.database import list_bot_users, register_bot_user, update_bot_notification_settings, list_notification_recipients
 from app.security import require_admin
 
 logger = logging.getLogger(__name__)
@@ -72,11 +72,17 @@ async def telegram_webhook(
 
     command = message_text.split(maxsplit=1)[0].split("@", 1)[0] if message_text else ""
     if command == "/start":
+        if chat_type == "private" and isinstance(sender_id, int) and chat_id == sender_id and settings.database_url:
+            try:
+                await asyncio.to_thread(register_bot_user, sender_id, chat_id, sender.get("username"), sender.get("first_name"), sender.get("last_name"))
+            except Exception:
+                logger.exception("Could not register Telegram notification chat")
         reply = (
             "Gift Platform подключён. Бот может зарегистрировать ваш Telegram ID "
             "для отображения в панели. Любые действия с подарками выполняются "
             "только после отдельного подтверждения владельца.\n\n"
-            "Не отправляйте сюда коды входа, пароли или QR-коды."
+            "Не отправляйте сюда коды входа, пароли или QR-коды.\n\n"
+            "После /start настройте нужные уведомления в веб-панели GiftFlow."
         )
     elif command == "/help":
         reply = (
@@ -121,6 +127,48 @@ async def telegram_webhook(
         logger.exception("Could not send Telegram bot reply")
         raise HTTPException(status_code=502, detail="Telegram reply failed") from None
     return {"ok": True}
+
+
+class NotificationSettings(BaseModel):
+    notify_visits: bool = False
+    notify_link_created: bool = False
+    notify_link_disabled: bool = False
+
+
+@router.get("/notifications", dependencies=[Depends(require_admin)])
+async def get_notification_settings() -> dict[str, Any]:
+    if not settings.database_url:
+        raise HTTPException(status_code=503, detail="Database storage is not configured")
+    users = await asyncio.to_thread(list_bot_users)
+    return {"users": users, "bot_configured": bool(settings.bot_token and settings.bot_webhook_secret)}
+
+
+@router.patch("/notifications/{telegram_user_id}", dependencies=[Depends(require_admin)])
+async def save_notification_settings(telegram_user_id: int, payload: NotificationSettings) -> dict[str, bool]:
+    if not settings.database_url:
+        raise HTTPException(status_code=503, detail="Database storage is not configured")
+    updated = await asyncio.to_thread(
+        update_bot_notification_settings, telegram_user_id,
+        payload.notify_visits, payload.notify_link_created, payload.notify_link_disabled
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Telegram chat not registered; send /start to the bot first")
+    return {"ok": True}
+
+
+def send_notification(event: str, message: str) -> None:
+    if not settings.bot_token or not settings.database_url:
+        return
+    try:
+        recipients = list_notification_recipients(event)
+    except Exception:
+        logger.exception("Could not load notification recipients")
+        return
+    for chat_id in recipients:
+        try:
+            _telegram_request("sendMessage", {"chat_id": chat_id, "text": message, "disable_web_page_preview": True})
+        except Exception:
+            logger.exception("Could not send Telegram notification to chat %s", chat_id)
 
 
 @router.get("/users", dependencies=[Depends(require_admin)])
