@@ -157,3 +157,13 @@ def load_encrypted_session(session_id: str) -> bytes | None:
             (session_id,),
         ).fetchone()
     return bytes(row["encrypted_session"]) if row else None
+
+
+def deactivate_gift_link(token: str) -> bool:
+    """Disable a public gift-request link without deleting its audit record."""
+    with _connect() as conn:
+        row = conn.execute(
+            "UPDATE gift_request_links SET active = FALSE WHERE token = %s RETURNING token",
+            (token,),
+        ).fetchone()
+    return row is not None
