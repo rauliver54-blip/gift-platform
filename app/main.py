@@ -10,6 +10,8 @@ from app.config import settings
 from app.database import initialize_database
 from app.routers.telegram_auth import router as telegram_auth_router
 from app.routers.telegram_gifts import router as telegram_gifts_router
+from app.routers.gift_links import router as gift_links_router
+from app.routers.telegram_bot import router as telegram_bot_router
 
 
 @asynccontextmanager
@@ -21,16 +23,18 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.8.0",
+    version="0.9.0",
     description=(
-        "GiftFlow: owner-approved Telegram QR authorization and read-only "
-        "inventory of the connected account's collectible gifts."
+        "GiftFlow: Telegram QR authorization, owner gift inventory, "
+        "transparent voluntary gift-request links, and Telegram bot registration."
     ),
     lifespan=lifespan,
 )
 
 app.include_router(telegram_auth_router)
 app.include_router(telegram_gifts_router)
+app.include_router(gift_links_router)
+app.include_router(telegram_bot_router)
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -41,9 +45,13 @@ async def dashboard() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
 
 
+@app.get("/links", include_in_schema=False)
+async def links_dashboard() -> FileResponse:
+    return FileResponse(STATIC_DIR / "links.html")
+
+
 @app.get("/api/system/status", tags=["system"])
 async def system_status() -> dict[str, object]:
-    """Expose configuration readiness without returning secret values."""
     configured = bool(
         settings.telegram_api_id
         and settings.telegram_api_hash
@@ -60,6 +68,8 @@ async def system_status() -> dict[str, object]:
         "features": {
             "telegram_qr_authorization": configured,
             "collectible_gift_inventory": configured,
+            "gift_request_links": bool(settings.database_url and settings.admin_api_token),
+            "telegram_bot_registration": bool(settings.bot_token and settings.bot_webhook_secret),
         },
     }
 
