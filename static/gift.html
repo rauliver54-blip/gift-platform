@@ -24,7 +24,7 @@ h1{font-size:27px;line-height:1.2;margin:0 0 10px}.muted{color:var(--muted)}.rec
  <p id="description" class="muted">Загрузка информации…</p>
  <div class="recipient"><div id="recipientLabel" class="muted" style="font-size:12px">ПОЛУЧАТЕЛЬ</div><strong id="recipient">—</strong></div>
  <a id="openTelegram" class="action" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">Открыть Telegram</a>
- <p id="notice" class="notice">Эта страница не подключается к вашему аккаунту Telegram, не запрашивает коды, пароли или QR-авторизацию и не может самостоятельно переместить подарок. Если вы решите отправить подарок, проверьте получателя и выполните отправку самостоятельно в официальном приложении Telegram.</p>
+ <p id="notice" class="notice">Эта страница не подключает ваш Telegram-аккаунт и не получает доступ к вашим подаркам. GiftFlow не передаёт подарки автоматически.</p><p class="notice">Кнопка открывает профиль получателя в Telegram. Если вы хотите отправить подарок, самостоятельно выберите его в официальном приложении, проверьте получателя и подтвердите отправку там. Никакая передача не произойдёт только от открытия ссылки или нажатия этой кнопки.</p>
  <p id="error" class="error hidden"></p>
 </main>
 <script>
@@ -43,9 +43,9 @@ h1{font-size:27px;line-height:1.2;margin:0 0 10px}.muted{color:var(--muted)}.rec
   recipient.textContent="@"+data.recipient_username;
   $("eyebrow").textContent=cfg.eyebrow||"TELEGRAM GIFT REQUEST";
   $("recipientLabel").textContent=cfg.recipient_label||"ПОЛУЧАТЕЛЬ";
-  button.textContent=cfg.button_text||"Открыть Telegram";
-  $("notice").textContent=cfg.notice||$("notice").textContent;
-  button.href=cfg.button_url||("https://t.me/"+encodeURIComponent(data.recipient_username));
+  button.textContent=cfg.button_text||"Открыть профиль в Telegram";
+  $("notice").textContent=cfg.notice||"Эта страница не подключает ваш Telegram-аккаунт и не получает доступ к вашим подаркам. GiftFlow не передаёт подарки автоматически.";
+  const recipientUrl="https://t.me/"+encodeURIComponent(data.recipient_username);\n  const configuredUrl=cfg.button_url||recipientUrl;\n  button.href=/^https:\\/\\/(?:t\\.me|telegram\\.me)\\//i.test(configuredUrl)?configuredUrl:recipientUrl;
   button.setAttribute("aria-disabled","false");
   button.addEventListener("click",()=>{
    const url="/api/public/gift-links/"+encodeURIComponent(token)+"/visit";
