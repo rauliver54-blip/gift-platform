@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from pathlib import Path
 
 from app.config import settings
-from app.database import create_gift_link, get_gift_link, record_gift_link_visit, list_gift_links
+from app.database import create_gift_link, get_gift_link, record_gift_link_visit, list_gift_links, deactivate_gift_link
 from app.security import require_admin
 
 router = APIRouter(tags=["gift-links"])
@@ -72,6 +72,17 @@ async def get_links() -> dict[str, Any]:
             for row in rows
         ],
     }
+
+
+@router.post("/api/gift-links/{token}/deactivate", dependencies=[Depends(require_admin)])
+async def deactivate_link(token: str) -> dict[str, bool]:
+    """Disable a request link while retaining its audit record."""
+    if not settings.database_url:
+        raise HTTPException(status_code=503, detail="Database storage is not configured")
+    changed = await asyncio.to_thread(deactivate_gift_link, token)
+    if not changed:
+        raise HTTPException(status_code=404, detail="Gift link not found")
+    return {"ok": True}
 
 
 @router.get("/api/public/gift-links/{token}")
