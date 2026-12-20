@@ -11,13 +11,19 @@ from app.database import initialize_database
 from app.routers.telegram_auth import router as telegram_auth_router
 from app.routers.telegram_gifts import router as telegram_gifts_router
 from app.routers.gift_links import router as gift_links_router
-from app.routers.telegram_bot import router as telegram_bot_router
+from app.routers.telegram_bot import router as telegram_bot_router, register_webhook
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     if settings.database_url:
         await asyncio.to_thread(initialize_database)
+    if settings.bot_token and settings.bot_webhook_secret and settings.public_base_url:
+        try:
+            await asyncio.to_thread(register_webhook)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception("Telegram webhook registration failed")
     yield
 
 
