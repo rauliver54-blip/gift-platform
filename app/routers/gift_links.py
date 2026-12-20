@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import secrets
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -22,6 +22,7 @@ class GiftLinkCreate(BaseModel):
     recipient_username: str = Field(min_length=5, max_length=32, pattern=r"^[A-Za-z0-9_]+$")
     title: str = Field(default="Telegram Gift", min_length=1, max_length=80)
     description: str = Field(default="You can send a Telegram Gift to this recipient.", max_length=500)
+    theme: Literal["midnight", "light", "violet"] = "midnight"
 
 
 class GiftLinkView(BaseModel):
@@ -30,6 +31,7 @@ class GiftLinkView(BaseModel):
     recipient_username: str
     title: str
     description: str
+    theme: str
     active: bool
     visit_count: int
     created_at: datetime
@@ -42,7 +44,7 @@ async def create_link(payload: GiftLinkCreate) -> GiftLinkView:
     token = secrets.token_urlsafe(24)
     try:
         row = await asyncio.to_thread(
-            create_gift_link, token, payload.recipient_username, payload.title, payload.description
+            create_gift_link, token, payload.recipient_username, payload.title, payload.description, payload.theme
         )
     except Exception:
         raise HTTPException(status_code=503, detail="Could not save gift link") from None
@@ -53,6 +55,7 @@ async def create_link(payload: GiftLinkCreate) -> GiftLinkView:
         recipient_username=row["recipient_username"],
         title=row["title"],
         description=row["description"],
+        theme=row["theme"],
         active=row["active"],
         visit_count=row["visit_count"],
         created_at=row["created_at"],
@@ -94,6 +97,7 @@ async def public_link(token: str) -> dict[str, Any]:
         "recipient_username": row["recipient_username"],
         "title": row["title"],
         "description": row["description"],
+        "theme": row["theme"],
     }
 
 
