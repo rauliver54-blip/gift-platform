@@ -279,6 +279,20 @@ def load_encrypted_session(session_id: str) -> bytes | None:
     return bytes(row["encrypted_session"]) if row else None
 
 
+def update_gift_link(token: str, title: str, description: str, theme: str) -> dict | None:
+    with _connect() as conn:
+        row = conn.execute(
+            """
+            UPDATE gift_request_links
+            SET title = %s, description = %s, theme = %s
+            WHERE token = %s AND active = TRUE
+            RETURNING token, recipient_username, title, description, theme, active, visit_count, created_at
+            """,
+            (title, description, theme, token),
+        ).fetchone()
+    return dict(row) if row else None
+
+
 def deactivate_gift_link(token: str) -> bool:
     """Disable a public gift-request link without deleting its audit record."""
     with _connect() as conn:
