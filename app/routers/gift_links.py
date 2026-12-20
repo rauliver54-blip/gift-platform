@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+import asyncio
+import secrets
+from datetime import datetime
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+from pathlib import Path
+
+from app.config import settings
+from app.database import create_gift_link, get_gift_link, record_gift_link_visit, list_gift_links
+from app.security import require_admin
+
+router = APIRouter(tags=["gift-links"])
+STATIC_DIR = Path(__file__).resolve().parent.parent.parent / "static"
+
+
+class GiftLinkCreate(BaseModel):
+    recipient_username: str = Field(min_length=5, max_length=32, pattern=r"^[A-Za-z0-9_]+$")
+    title: str = Field(default="Telegram Gift", min_length=1, max_length=80)
+    description: str = Field(default="You can send a Telegram Gift to this recipient.", max_length=500)
+
+
+class GiftLinkView(BaseModel):
+    token: str
+    url: str
+    recipient_username: str
+    title: str
+    description: str
+    active: bool
+    visit_count: int
+    created_at: datetime
+
+
+@router.post("/api/gift-links", response_model=GiftLinkView, dependencies=[Depends(require_admin)])
+async def create_link(payload: GiftLinkCreate) -> GiftLinkView:
+    if not settings.database_url:
+        raise HTTPException(status_code=503, detail="Database storage is not configured")
+    token = secrets.token_urlsafe(24)
+    try:
+        row = await asyncio.to_thread(
+            create_gift_link, token, payload.recipient_username, payload.title, payload.description
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="Could not save gift link") from None
+    base = (settings.public_base_url or "").rstrip("/")
+    return GiftLinkView(
+        token=row["token"],
+        url=f"{base}/gift/{row['token']}" if base else f"/gift/{row['token']}",
+        recipient_username=row["recipient_username"],
+        title=row["title"],
+        description=row["description"],
+        active=row["active"],
+        visit_count=row["visit_count"],
+        created_at=row["created_at"],
+    )
+
+
+@router.get("/api/gift-links", dependencies=[Depends(require_admin)])
+async def get_links() -> dict[str, Any]:
+    if not settings.database_url:
+        raise HTTPException(status_code=503, detail="Database storage is not configured")
+    rows = await asyncio.to_thread(list_gift_links)
+    base = (settings.public_base_url or "").rstrip("/")
+    return {
+        "total": len(rows),
+        "links": [
+            {**row, "url": f"{base}/gift/{row['token']}" if base else f"/gift/{row['token']}"}
+            for row in rows
+        ],
+    }
+
+
+@router.get("/api/public/gift-links/{token}")
+async def public_link(token: str) -> dict[str, Any]:
+    row = await asyncio.to_thread(get_gift_link, token)
+    if not row or not row["active"]:
+        raise HTTPException(status_code=404, detail="Gift link not found or disabled")
+    return {
+        "recipient_username": row["recipient_username"],
+        "title": row["title"],
+        "description": row["description"],
+    }
+
+
+@router.post("/api/public/gift-links/{token}/visit")
+async def visit_link(token: str, request: Request) -> dict[str, bool]:
+    row = await asyncio.to_thread(get_gift_link, token)
+    if not row or not row["active"]:
+        raise HTTPException(status_code=404, detail="Gift link not found or disabled")
+    forwarded = request.headers.get("x-forwarded-for", "")
+    # Do not persist IP addresses or device fingerprints.
+    await asyncio.to_thread(record_gift_link_visit, token)
+    return {"ok": True}
+
+
+@router.get("/gift/{token}", include_in_schema=False)
+async def gift_landing(token: str) -> FileResponse:
+    row = await asyncio.to_thread(get_gift_link, token)
+    if not row or not row["active"]:
+        raise HTTPException(status_code=404, detail="Gift link not found or disabled")
+    return FileResponse(STATIC_DIR / "gift.html")
