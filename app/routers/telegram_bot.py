@@ -8,6 +8,7 @@ import urllib.request
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from pydantic import BaseModel
 
 from app.config import settings
 from app.database import list_bot_users, register_bot_user, update_bot_notification_settings, list_notification_recipients
