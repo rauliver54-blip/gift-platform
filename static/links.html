@@ -21,11 +21,23 @@ button{cursor:pointer;border:1px solid var(--line);border-radius:11px;background
 let adminToken="";
 const $=id=>document.getElementById(id);
 const TOKEN_KEY="giftflow_admin_token";
-function notify(message,type="success"){let box=$("toast");box.textContent=message;box.className="toast "+type;box.classList.add("show");clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>box.classList.remove("show"),3800)}
+function errorText(value){
+ if(value instanceof Error)return value.message||"Неизвестная ошибка";
+ if(typeof value==="string")return value;
+ if(Array.isArray(value))return value.map(item=>{if(item&&typeof item==="object"){const loc=Array.isArray(item.loc)?item.loc.filter(x=>x!=="body").join(" → "):"";return (loc?loc+": ":"")+(item.msg||item.message||JSON.stringify(item))}return String(item)}).join("; ");
+ if(value&&typeof value==="object"){
+  if(value.detail!==undefined)return errorText(value.detail);
+  if(value.message!==undefined)return errorText(value.message);
+  if(value.error!==undefined)return errorText(value.error);
+  try{return JSON.stringify(value)}catch{return "Неизвестная ошибка"}
+ }
+ return String(value??"Неизвестная ошибка");
+}
+function notify(message,type="success"){let box=$("toast");box.textContent=errorText(message);box.className="toast "+type;box.classList.add("show");clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>box.classList.remove("show"),5200)}
 function setBusy(button,busy,label){if(busy){button.dataset.oldText=button.textContent;button.textContent=label||"Выполняется…";button.disabled=true;button.classList.add("busy")}else{button.textContent=button.dataset.oldText||button.textContent;button.disabled=false;button.classList.remove("busy")}}
 function readToken(){adminToken=$("token").value.trim();return adminToken}
 function saveToken(){const remember=$("rememberToken").checked;if(remember&&adminToken){localStorage.setItem(TOKEN_KEY,adminToken)}else{localStorage.removeItem(TOKEN_KEY)}}
-async function api(path,options={}){if(!adminToken)throw new Error("Введите Admin API token и подключите панель");const response=await fetch(path,{...options,headers:{"Authorization":"Bearer "+adminToken,"Content-Type":"application/json",...(options.headers||{})}});let data=null;try{data=await response.json()}catch{}if(!response.ok)throw new Error(data?.detail||"Ошибка запроса: HTTP "+response.status);return data}
+async function api(path,options={}){if(!adminToken)throw new Error("Введите Admin API token и подключите панель");const response=await fetch(path,{...options,headers:{"Authorization":"Bearer "+adminToken,"Content-Type":"application/json",...(options.headers||{})}});let data=null;try{data=await response.json()}catch{}if(!response.ok)throw new Error(errorText(data?.detail??data?.message??data?.error??("Ошибка запроса: HTTP "+response.status)));return data}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function updatePreview(){const theme=$("theme").value;const colors={midnight:["#111a2b","#eef3ff","#43516c","#8eacff"],light:["#ffffff","#182338","#d7deeb","#3868d8"],violet:["#26183a","#f7efff","#543b70","#bd83ff"]};const c=colors[theme]||colors.midnight;$("pvTitle").textContent=$("title").value||"Telegram Gift";$("pvUser").textContent="@"+($("username").value.replace(/^@/,"")||"username");$("pvDescription").textContent=$("description").value;$("livePreview").style.background=c[0];$("livePreview").style.color=c[1];$("livePreview").style.borderColor=c[2];$("pvEyebrow").style.color=c[3];$("pvRecipient").style.borderColor=c[2];$("pvButton").style.background=c[3];$("pvDescription").style.color=theme==="light"?"#526078":"#aab6cb"}
 ["title","username","description","theme"].forEach(id=>$(id).addEventListener("input",updatePreview));
