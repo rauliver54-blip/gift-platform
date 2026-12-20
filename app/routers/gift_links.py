@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from pathlib import Path
 
 from app.config import settings
-from app.database import create_gift_link, get_gift_link, record_gift_link_visit, list_gift_links, deactivate_gift_link
+from app.database import create_gift_link, get_gift_link, record_gift_link_visit, list_gift_links, deactivate_gift_link, update_gift_link
 from app.security import require_admin
 
 router = APIRouter(tags=["gift-links"])
@@ -22,6 +22,12 @@ class GiftLinkCreate(BaseModel):
     recipient_username: str = Field(min_length=5, max_length=32, pattern=r"^[A-Za-z0-9_]+$")
     title: str = Field(default="Telegram Gift", min_length=1, max_length=80)
     description: str = Field(default="You can send a Telegram Gift to this recipient.", max_length=500)
+    theme: Literal["midnight", "light", "violet"] = "midnight"
+
+
+class GiftLinkUpdate(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+    description: str = Field(max_length=500)
     theme: Literal["midnight", "light", "violet"] = "midnight"
 
 
@@ -75,6 +81,16 @@ async def get_links() -> dict[str, Any]:
             for row in rows
         ],
     }
+
+
+@router.patch("/api/gift-links/{token}", dependencies=[Depends(require_admin)])
+async def edit_link(token: str, payload: GiftLinkUpdate) -> dict[str, bool]:
+    if not settings.database_url:
+        raise HTTPException(status_code=503, detail="Database storage is not configured")
+    row = await asyncio.to_thread(update_gift_link, token, payload.title, payload.description, payload.theme)
+    if not row:
+        raise HTTPException(status_code=404, detail="Active gift link not found")
+    return {"ok": True}
 
 
 @router.post("/api/gift-links/{token}/deactivate", dependencies=[Depends(require_admin)])
