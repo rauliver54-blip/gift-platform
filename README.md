@@ -23,6 +23,7 @@ The public page at `/gift/{token}` clearly identifies the recipient and explains
 Admin API:
 - `POST /api/gift-links` — create a request link.
 - `GET /api/gift-links` — list links and visit counts.
+- `POST /api/gift-links/{token}/deactivate` — disable a link while retaining its audit record.
 
 Public API:
 - `GET /api/public/gift-links/{token}` — read public link details.
@@ -65,6 +66,7 @@ Never commit API credentials, database URLs, bot tokens, login codes, 2FA passwo
 - `GET /api/security/sessions/{session_id}/authorizations` — read active Telegram authorizations.
 - `POST /api/gift-links` — create a transparent gift request link (admin).
 - `GET /api/gift-links` — list gift request links (admin).
+- `POST /api/gift-links/{token}/deactivate` — disable a gift request link (admin).
 - `GET /api/public/gift-links/{token}` — public link details.
 - `POST /api/public/gift-links/{token}/visit` — aggregate visit count.
 
