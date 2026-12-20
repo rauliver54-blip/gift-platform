@@ -259,7 +259,9 @@ async def check_gift_transfer(session_id: str, payload: GiftTransferCheck) -> di
             recipient = await client.get_input_entity(username)
         except Exception:
             raise HTTPException(status_code=404, detail="Telegram recipient was not found or is not accessible") from None
-        if getattr(recipient, "user_id", None) == me.id:
+        if not isinstance(recipient, types.InputPeerUser):
+            raise HTTPException(status_code=422, detail="The recipient must be a Telegram user account, not a channel")
+        if recipient.user_id == me.id:
             raise HTTPException(status_code=422, detail="The recipient must be a different Telegram account")
 
         offset = ""
@@ -300,7 +302,7 @@ async def check_gift_transfer(session_id: str, payload: GiftTransferCheck) -> di
                 "can_transfer_at": can_transfer_at.isoformat(),
             }
         transfer_stars = getattr(target, "transfer_stars", None)
-        if transfer_stars:
+        if transfer_stars is not None:
             return {
                 "eligible": False,
                 "reason": "This gift requires a Stars payment. Paid transfer flow is not enabled in GiftFlow.",
