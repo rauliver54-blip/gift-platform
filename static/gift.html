@@ -11,7 +11,7 @@ body[data-theme="violet"]{--bg:#160d25;--panel:#26183a;--line:#543b70;--text:#f7
 main{width:min(100%,520px);background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:30px;box-shadow:0 24px 80px #0005}
 .mark{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 22%,transparent);font-size:28px;margin-bottom:20px}
 h1{font-size:27px;line-height:1.2;margin:0 0 10px}.muted{color:var(--muted)}.recipient{padding:15px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--panel) 82%,var(--bg));margin:22px 0}
-button{width:100%;border:0;border-radius:13px;padding:14px 18px;background:var(--accent);color:white;font-weight:700;font-size:15px;cursor:pointer}
+.action{display:block;width:100%;border:0;border-radius:13px;padding:14px 18px;background:var(--accent);color:white;font-weight:700;font-size:15px;text-align:center;text-decoration:none;cursor:pointer}.action[aria-disabled="true"]{opacity:.55;pointer-events:none}
 .notice{font-size:13px;color:var(--muted);margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .error{color:#ff9aa4}.hidden{display:none}
 </style>
@@ -19,40 +19,44 @@ button{width:100%;border:0;border-radius:13px;padding:14px 18px;background:var(-
 <body>
 <main>
  <div class="mark">✦</div>
- <div class="muted" style="font-size:12px;letter-spacing:.14em;font-weight:700">TELEGRAM GIFT REQUEST</div>
+ <div id="eyebrow" class="muted" style="font-size:12px;letter-spacing:.14em;font-weight:700">TELEGRAM GIFT REQUEST</div>
  <h1 id="title">Запрос подарка Telegram</h1>
  <p id="description" class="muted">Загрузка информации…</p>
- <div class="recipient"><div class="muted" style="font-size:12px">ПОЛУЧАТЕЛЬ</div><strong id="recipient">—</strong></div>
- <button id="openTelegram" disabled>Открыть Telegram</button>
- <p class="notice">Эта страница не подключается к вашему аккаунту Telegram, не запрашивает коды, пароли или QR-авторизацию и не может самостоятельно переместить подарок. Если вы решите отправить подарок, проверьте получателя и выполните отправку самостоятельно в официальном приложении Telegram.</p>
+ <div class="recipient"><div id="recipientLabel" class="muted" style="font-size:12px">ПОЛУЧАТЕЛЬ</div><strong id="recipient">—</strong></div>
+ <a id="openTelegram" class="action" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">Открыть Telegram</a>
+ <p id="notice" class="notice">Эта страница не подключается к вашему аккаунту Telegram, не запрашивает коды, пароли или QR-авторизацию и не может самостоятельно переместить подарок. Если вы решите отправить подарок, проверьте получателя и выполните отправку самостоятельно в официальном приложении Telegram.</p>
  <p id="error" class="error hidden"></p>
 </main>
 <script>
 (async()=>{
  const token=location.pathname.split("/").filter(Boolean).pop();
- const title=document.getElementById("title"),description=document.getElementById("description"),recipient=document.getElementById("recipient"),button=document.getElementById("openTelegram"),error=document.getElementById("error");
+ const $=id=>document.getElementById(id);
+ const title=$("title"),description=$("description"),recipient=$("recipient"),button=$("openTelegram"),error=$("error");
  try{
-  const response=await fetch("/api/public/gift-links/"+encodeURIComponent(token));
+  const response=await fetch("/api/public/gift-links/"+encodeURIComponent(token),{cache:"no-store"});
   if(!response.ok)throw new Error("Ссылка недействительна или отключена.");
-  const data=await response.json();
+  const data=await response.json(),cfg=data.page_config||{};
   document.body.dataset.theme=["midnight","light","violet"].includes(data.theme)?data.theme:"midnight";
+  document.title=data.title||"Telegram Gift";
   title.textContent=data.title||"Запрос подарка Telegram";
   description.textContent=data.description||"";
   recipient.textContent="@"+data.recipient_username;
-  button.disabled=false;
-  button.addEventListener("click",async()=>{
-   if(button.disabled)return;
-   button.disabled=true;
-   button.textContent="Открываем Telegram…";
-   try{
-    await fetch("/api/public/gift-links/"+encodeURIComponent(token)+"/visit",{method:"POST"});
-   }catch(e){
-    console.warn("Не удалось записать переход:",e);
-   }finally{
-    location.href="https://t.me/"+encodeURIComponent(data.recipient_username);
-   }
+  $("eyebrow").textContent=cfg.eyebrow||"TELEGRAM GIFT REQUEST";
+  $("recipientLabel").textContent=cfg.recipient_label||"ПОЛУЧАТЕЛЬ";
+  button.textContent=cfg.button_text||"Открыть Telegram";
+  $("notice").textContent=cfg.notice||$("notice").textContent;
+  button.href="https://t.me/"+encodeURIComponent(data.recipient_username);
+  button.setAttribute("aria-disabled","false");
+  button.addEventListener("click",()=>{
+   const url="/api/public/gift-links/"+encodeURIComponent(token)+"/visit";
+   if(navigator.sendBeacon)navigator.sendBeacon(url,new Blob(["{}"],{type:"application/json"}));
+   else fetch(url,{method:"POST",keepalive:true}).catch(()=>{});
   });
- }catch(e){error.textContent=e.message||"Не удалось загрузить ссылку.";error.classList.remove("hidden");button.disabled=true;description.textContent="";}
+ }catch(e){
+  error.textContent=e.message||"Не удалось загрузить ссылку.";
+  error.classList.remove("hidden");
+  description.textContent="";
+ }
 })();
 </script>
 </body></html>
