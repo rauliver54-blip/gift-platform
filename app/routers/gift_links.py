@@ -13,6 +13,7 @@ from pathlib import Path
 from app.config import settings
 from app.database import create_gift_link, get_gift_link, record_gift_link_visit, list_gift_links, deactivate_gift_link, update_gift_link
 from app.security import require_admin
+from app.routers.telegram_bot import send_notification
 
 router = APIRouter(tags=["gift-links"])
 STATIC_DIR = Path(__file__).resolve().parent.parent.parent / "static"
@@ -54,6 +55,7 @@ async def create_link(payload: GiftLinkCreate) -> GiftLinkView:
         )
     except Exception:
         raise HTTPException(status_code=503, detail="Could not save gift link") from None
+    send_notification("link_created", "GiftFlow: создана новая ссылка для @" + row["recipient_username"] + " — " + row["title"])
     base = (settings.public_base_url or "").rstrip("/")
     return GiftLinkView(
         token=row["token"],
@@ -99,6 +101,8 @@ async def deactivate_link(token: str) -> dict[str, bool]:
     if not settings.database_url:
         raise HTTPException(status_code=503, detail="Database storage is not configured")
     changed = await asyncio.to_thread(deactivate_gift_link, token)
+    if changed:
+        send_notification("link_disabled", "GiftFlow: ссылка " + token[:8] + "… отключена.")
     if not changed:
         raise HTTPException(status_code=404, detail="Gift link not found")
     return {"ok": True}
@@ -125,6 +129,7 @@ async def visit_link(token: str, request: Request) -> dict[str, bool]:
     forwarded = request.headers.get("x-forwarded-for", "")
     # Do not persist IP addresses or device fingerprints.
     await asyncio.to_thread(record_gift_link_visit, token)
+    send_notification("visit", "GiftFlow: переход по ссылке для @" + row["recipient_username"] + " — " + row["title"] + ". Всего переходов: " + str(row["visit_count"] + 1) + ".")
     return {"ok": True}
 
 
