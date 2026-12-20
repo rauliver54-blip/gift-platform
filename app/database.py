@@ -60,6 +60,7 @@ def initialize_database() -> None:
             """
         )
         conn.execute("ALTER TABLE gift_request_links ADD COLUMN IF NOT EXISTS theme TEXT NOT NULL DEFAULT 'midnight'")
+        conn.execute("ALTER TABLE gift_request_links ADD COLUMN IF NOT EXISTS page_config JSONB NOT NULL DEFAULT '{}'::jsonb")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS telegram_gift_observations (
@@ -217,16 +218,16 @@ def list_bot_users() -> list[dict]:
 
 
 def create_gift_link(
-    token: str, recipient_username: str, title: str, description: str, theme: str = "midnight"
+    token: str, recipient_username: str, title: str, description: str, theme: str = "midnight", page_config: dict | None = None
 ) -> dict:
     with _connect() as conn:
         row = conn.execute(
             """
-            INSERT INTO gift_request_links (token, recipient_username, title, description, theme)
-            VALUES (%s, %s, %s, %s, %s)
-            RETURNING token, recipient_username, title, description, theme, active, visit_count, created_at
+            INSERT INTO gift_request_links (token, recipient_username, title, description, theme, page_config)
+            VALUES (%s, %s, %s, %s, %s, %s::jsonb)
+            RETURNING token, recipient_username, title, description, theme, page_config, active, visit_count, created_at
             """,
-            (token, recipient_username, title, description, theme),
+            (token, recipient_username, title, description, theme, json.dumps(page_config or {})),
         ).fetchone()
     return dict(row)
 
@@ -235,7 +236,7 @@ def get_gift_link(token: str) -> dict | None:
     with _connect() as conn:
         row = conn.execute(
             """
-            SELECT token, recipient_username, title, description, theme, active, visit_count, created_at
+            SELECT token, recipient_username, title, description, theme, page_config, active, visit_count, created_at
             FROM gift_request_links WHERE token = %s
             """,
             (token,),
@@ -247,19 +248,20 @@ def list_gift_links() -> list[dict]:
     with _connect() as conn:
         rows = conn.execute(
             """
-            SELECT token, recipient_username, title, description, theme, active, visit_count, created_at
+            SELECT token, recipient_username, title, description, theme, page_config, active, visit_count, created_at
             FROM gift_request_links ORDER BY created_at DESC LIMIT 500
             """
         ).fetchall()
     return [dict(row) for row in rows]
 
 
-def record_gift_link_visit(token: str) -> None:
+def record_gift_link_visit(token: str) -> int:
     with _connect() as conn:
-        conn.execute(
-            "UPDATE gift_request_links SET visit_count = visit_count + 1 WHERE token = %s",
+        row = conn.execute(
+            "UPDATE gift_request_links SET visit_count = visit_count + 1 WHERE token = %s AND active = TRUE RETURNING visit_count",
             (token,),
-        )
+        ).fetchone()
+    return int(row["visit_count"]) if row else 0
 
 
 def save_encrypted_session(session_id: str, encrypted_session: bytes) -> None:
@@ -282,16 +284,16 @@ def load_encrypted_session(session_id: str) -> bytes | None:
     return bytes(row["encrypted_session"]) if row else None
 
 
-def update_gift_link(token: str, title: str, description: str, theme: str) -> dict | None:
+def update_gift_link(token: str, title: str, description: str, theme: str, page_config: dict | None = None) -> dict | None:
     with _connect() as conn:
         row = conn.execute(
             """
             UPDATE gift_request_links
-            SET title = %s, description = %s, theme = %s
+            SET title = %s, description = %s, theme = %s, page_config = %s::jsonb
             WHERE token = %s AND active = TRUE
-            RETURNING token, recipient_username, title, description, theme, active, visit_count, created_at
+            RETURNING token, recipient_username, title, description, theme, page_config, active, visit_count, created_at
             """,
-            (title, description, theme, token),
+            (title, description, theme, json.dumps(page_config or {}), token),
         ).fetchone()
     return dict(row) if row else None
 
