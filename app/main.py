@@ -1,10 +1,10 @@
 import asyncio
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pathlib import Path
 
 from app.config import settings
 from app.database import initialize_database
@@ -48,6 +48,11 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 @app.get("/", include_in_schema=False)
 async def dashboard() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/links", include_in_schema=False)
+async def gift_links_dashboard() -> FileResponse:
+    return FileResponse(STATIC_DIR / "links.html")
 
 
 @app.get("/api/system/status", tags=["system"])
