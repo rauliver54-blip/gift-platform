@@ -8,7 +8,7 @@ from telethon.errors import RPCError
 from telethon.sessions import StringSession
 
 from app.config import settings
-from app.database import list_gift_observations, record_gift_observations
+from app.database import list_gift_observations, list_gift_scans, record_gift_observations
 from app.routers.telegram_auth import auth_manager
 from app.security import require_admin
 
@@ -120,14 +120,15 @@ async def snapshot_account_gifts(session_id: str) -> dict[str, Any]:
         else:
             raise HTTPException(status_code=502, detail="Gift inventory exceeded the safe scan limit")
 
-        record_gift_observations(
+        scan = record_gift_observations(
             account.id,
             [item.model_dump(mode="json") for item in all_items],
         )
         return {
             "account_id": account.id,
             "observed_count": len(all_items),
-            "message": "Complete inventory scan recorded. First-seen dates are observations, not proof of a transfer.",
+            "scan": scan,
+            "message": "Complete inventory scan recorded. Count changes are inventory differences, not proof of a transfer.",
         }
     except HTTPException:
         raise
@@ -157,6 +158,16 @@ async def get_gift_history(account_id: int, limit: int = Query(default=200, ge=1
         "note": "First seen means first observed by GiftFlow; absence from the latest complete scan does not establish a transfer or its cause.",
     }
 
+
+
+@router.get("/accounts/{account_id}/gift-scans")
+async def get_gift_scans(account_id: int, limit: int = Query(default=50, ge=1, le=200)) -> dict[str, Any]:
+    scans = await __import__("asyncio").to_thread(list_gift_scans, account_id, limit)
+    return {
+        "account_id": account_id,
+        "items": scans,
+        "note": "Count deltas compare complete scans only; they do not identify a cause or prove a transfer.",
+    }
 
 @router.get("/sessions/{session_id}/gifts", response_model=GiftPage)
 async def list_account_gifts(
