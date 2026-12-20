@@ -45,7 +45,7 @@ h1{font-size:27px;line-height:1.2;margin:0 0 10px}.muted{color:var(--muted)}.rec
   $("recipientLabel").textContent=cfg.recipient_label||"ПОЛУЧАТЕЛЬ";
   button.textContent=cfg.button_text||"Открыть Telegram";
   $("notice").textContent=cfg.notice||$("notice").textContent;
-  button.href="https://t.me/"+encodeURIComponent(data.recipient_username);
+  button.href=cfg.button_url||("https://t.me/"+encodeURIComponent(data.recipient_username));
   button.setAttribute("aria-disabled","false");
   button.addEventListener("click",()=>{
    const url="/api/public/gift-links/"+encodeURIComponent(token)+"/visit";
