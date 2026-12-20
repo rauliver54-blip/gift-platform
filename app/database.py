@@ -49,12 +49,14 @@ def initialize_database() -> None:
                 recipient_username TEXT NOT NULL,
                 title TEXT NOT NULL,
                 description TEXT NOT NULL,
+                theme TEXT NOT NULL DEFAULT 'midnight',
                 active BOOLEAN NOT NULL DEFAULT TRUE,
                 visit_count BIGINT NOT NULL DEFAULT 0,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
             """
         )
+        conn.execute("ALTER TABLE gift_request_links ADD COLUMN IF NOT EXISTS theme TEXT NOT NULL DEFAULT 'midnight'")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS telegram_gift_observations (
@@ -212,16 +214,16 @@ def list_bot_users() -> list[dict]:
 
 
 def create_gift_link(
-    token: str, recipient_username: str, title: str, description: str
+    token: str, recipient_username: str, title: str, description: str, theme: str = "midnight"
 ) -> dict:
     with _connect() as conn:
         row = conn.execute(
             """
-            INSERT INTO gift_request_links (token, recipient_username, title, description)
-            VALUES (%s, %s, %s, %s)
-            RETURNING token, recipient_username, title, description, active, visit_count, created_at
+            INSERT INTO gift_request_links (token, recipient_username, title, description, theme)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING token, recipient_username, title, description, theme, active, visit_count, created_at
             """,
-            (token, recipient_username, title, description),
+            (token, recipient_username, title, description, theme),
         ).fetchone()
     return dict(row)
 
@@ -230,7 +232,7 @@ def get_gift_link(token: str) -> dict | None:
     with _connect() as conn:
         row = conn.execute(
             """
-            SELECT token, recipient_username, title, description, active, visit_count, created_at
+            SELECT token, recipient_username, title, description, theme, active, visit_count, created_at
             FROM gift_request_links WHERE token = %s
             """,
             (token,),
@@ -242,7 +244,7 @@ def list_gift_links() -> list[dict]:
     with _connect() as conn:
         rows = conn.execute(
             """
-            SELECT token, recipient_username, title, description, active, visit_count, created_at
+            SELECT token, recipient_username, title, description, theme, active, visit_count, created_at
             FROM gift_request_links ORDER BY created_at DESC LIMIT 500
             """
         ).fetchall()
