@@ -78,9 +78,17 @@ def record_gift_observations(account_id: int, gifts: list[dict]) -> None:
                 payload JSONB NOT NULL,
                 first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                present BOOLEAN NOT NULL DEFAULT TRUE,
                 PRIMARY KEY (account_id, gift_key)
             )
             """
+        )
+        conn.execute(
+            "ALTER TABLE telegram_gift_observations ADD COLUMN IF NOT EXISTS present BOOLEAN NOT NULL DEFAULT TRUE"
+        )
+        conn.execute(
+            "UPDATE telegram_gift_observations SET present = FALSE WHERE account_id = %s",
+            (account_id,),
         )
         for gift in gifts:
             gift_key = gift.get("saved_id") or (
@@ -94,7 +102,8 @@ def record_gift_observations(account_id: int, gifts: list[dict]) -> None:
                 VALUES (%s, %s, %s::jsonb)
                 ON CONFLICT (account_id, gift_key) DO UPDATE SET
                     payload = EXCLUDED.payload,
-                    last_seen_at = NOW()
+                    last_seen_at = NOW(),
+                    present = TRUE
                 """,
                 (account_id, gift_key, __import__("json").dumps(gift)),
             )
@@ -104,7 +113,7 @@ def list_gift_observations(account_id: int, limit: int = 200) -> list[dict]:
     with _connect() as conn:
         rows = conn.execute(
             """
-            SELECT gift_key, payload, first_seen_at, last_seen_at
+            SELECT gift_key, payload, first_seen_at, last_seen_at, present
             FROM telegram_gift_observations
             WHERE account_id = %s
             ORDER BY first_seen_at DESC
