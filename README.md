@@ -8,7 +8,8 @@ Gift Platform is a Telegram Gifts monitoring and voluntary gift-request service.
 - Gift request-link dashboard at `/links`
 - Admin-protected Telegram QR authorization for an account controlled by the tester
 - Fernet-encrypted Telegram sessions stored in PostgreSQL
-- Read-only inventory of gifts owned by the connected account
+- Read-only inventory of gifts owned by the connected account, with search, type filters, and pagination
+- Owner-triggered complete inventory scans with persistent first-observed / last-observed history
 - Read-only inventory of active Telegram authorizations
 - Passive browser-local URL structure analysis
 - Public gift-request pages that identify the recipient and open their Telegram profile
@@ -35,7 +36,7 @@ Open `/` after deployment. The dashboard contains:
 
 - **C — Phishing Analysis:** local URL parsing and heuristic indicators. Submitted URLs are not opened, fetched, or sent to a third party. This is not a verdict that a URL is safe.
 - **D — Session Security:** reads active authorizations through Telegram's `account.getAuthorizations` method. It displays device, platform, app, activity dates, IP, country/region, and unconfirmed status. It does not expose session hashes or revoke devices.
-- **Gift Monitoring:** reads the connected account's own gift inventory.
+- **Gift Monitoring:** reads the connected account's own gift inventory with search, type filters, and pagination. The owner can explicitly run a full scan to save first-observed / last-observed history. These timestamps describe when GiftFlow saw a gift, not when it was received or transferred; the service does not infer removals or claim transfer events.
 - **Security Journal:** records checks and detected snapshot differences in the current browser session.
 - **Connection:** accepts the API base URL and admin token, then starts an owner-approved QR login.
 
@@ -62,7 +63,9 @@ Never commit API credentials, database URLs, bot tokens, login codes, 2FA passwo
 - `POST /api/telegram/qr` — start an owner-approved QR authorization request.
 - `GET /api/telegram/qr/{request_id}` — inspect QR authorization status.
 - `DELETE /api/telegram/qr/{request_id}` — cancel a pending QR request.
-- `GET /api/telegram/sessions/{session_id}/gifts` — read the connected account's own gifts.
+- `GET /api/telegram/sessions/{session_id}/gifts` — read a page of the connected account's own gifts.
+- `POST /api/telegram/sessions/{session_id}/gifts/snapshot` — scan the complete inventory and record gifts observed on the connected account.
+- `GET /api/telegram/accounts/{account_id}/gift-history` — list stored first-observed and last-observed dates.
 - `GET /api/security/sessions/{session_id}/authorizations` — read active Telegram authorizations.
 - `POST /api/gift-links` — create a transparent gift request link (admin).
 - `GET /api/gift-links` — list gift request links (admin).
