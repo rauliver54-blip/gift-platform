@@ -12,6 +12,7 @@ from app.routers.telegram_auth import router as telegram_auth_router
 from app.routers.telegram_gifts import router as telegram_gifts_router
 from app.routers.security_research import router as security_research_router
 from app.routers.telegram_bot import register_webhook, router as telegram_bot_router
+from app.routers.gift_links import router as gift_links_router
 
 
 @asynccontextmanager
@@ -25,10 +26,11 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.6.0",
+    version="0.7.0",
     description=(
-        "Gift Platform backend. Admin-protected Telegram QR authorization "
-        "Read-only gift inventory, phishing-URL heuristics, and active-session security inspection are available. Gift transfers are not implemented."
+        "Gift Platform backend. Admin-protected Telegram QR authorization, "
+        "read-only gift inventory, security inspection, and transparent gift-request links. "
+        "It does not transfer gifts or collect credentials."
     ),
     lifespan=lifespan,
 )
@@ -37,6 +39,7 @@ app.include_router(telegram_auth_router)
 app.include_router(telegram_gifts_router)
 app.include_router(security_research_router)
 app.include_router(telegram_bot_router)
+app.include_router(gift_links_router)
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -80,6 +83,7 @@ async def system_status() -> dict[str, object]:
                 and settings.session_encryption_key
                 and settings.admin_api_token
             ),
+            "gift_request_links": bool(settings.database_url and settings.admin_api_token),
         },
     }
 
