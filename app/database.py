@@ -54,6 +54,54 @@ def initialize_database() -> None:
             """
         )
 
+def record_gift_observations(account_id: int, gifts: list[dict]) -> None:
+    """Record gifts observed in a complete owner-requested inventory scan."""
+    with _connect() as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS telegram_gift_observations (
+                account_id BIGINT NOT NULL,
+                gift_key TEXT NOT NULL,
+                payload JSONB NOT NULL,
+                first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (account_id, gift_key)
+            )
+            """
+        )
+        for gift in gifts:
+            gift_key = gift.get("saved_id") or (
+                str(gift.get("gift_id") or "unknown") + ":" +
+                str(gift.get("message_id") or gift.get("collectible_number") or "unknown")
+            )
+            conn.execute(
+                """
+                INSERT INTO telegram_gift_observations
+                    (account_id, gift_key, payload)
+                VALUES (%s, %s, %s::jsonb)
+                ON CONFLICT (account_id, gift_key) DO UPDATE SET
+                    payload = EXCLUDED.payload,
+                    last_seen_at = NOW()
+                """,
+                (account_id, gift_key, __import__("json").dumps(gift)),
+            )
+
+
+def list_gift_observations(account_id: int, limit: int = 200) -> list[dict]:
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT gift_key, payload, first_seen_at, last_seen_at
+            FROM telegram_gift_observations
+            WHERE account_id = %s
+            ORDER BY first_seen_at DESC
+            LIMIT %s
+            """,
+            (account_id, limit),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 
 def register_bot_user(
     telegram_user_id: int,
