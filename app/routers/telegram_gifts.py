@@ -8,6 +8,7 @@ from telethon.errors import RPCError
 from telethon.sessions import StringSession
 
 from app.config import settings
+from app.database import list_gift_observations, record_gift_observations
 from app.routers.telegram_auth import auth_manager
 from app.security import require_admin
 
@@ -73,6 +74,87 @@ def _serialize_gift(saved: Any) -> GiftItem:
         ),
         can_transfer_at=_as_datetime(getattr(saved, "can_transfer_at", None)),
     )
+
+
+@router.post("/sessions/{session_id}/gifts/snapshot")
+async def snapshot_account_gifts(session_id: str) -> dict[str, Any]:
+    """Scan the complete inventory and record gifts observed on the owner's account."""
+    if not settings.telegram_api_id or not settings.telegram_api_hash:
+        raise HTTPException(status_code=503, detail="Telegram API is not configured")
+    if not settings.session_encryption_key:
+        raise HTTPException(status_code=503, detail="Session encryption is not configured")
+
+    session_string = auth_manager.read_session(session_id)
+    client = TelegramClient(
+        StringSession(session_string),
+        settings.telegram_api_id,
+        settings.telegram_api_hash,
+        device_model="Gift Platform",
+        app_version="0.3.0",
+    )
+    try:
+        await client.connect()
+        if not await client.is_user_authorized():
+            raise HTTPException(status_code=409, detail="Telegram session is no longer authorized")
+        account = await client.get_me()
+        all_items: list[GiftItem] = []
+        offset = ""
+        seen_offsets: set[str] = set()
+        for _ in range(100):
+            result = await client(
+                functions.payments.GetSavedStarGiftsRequest(
+                    peer=types.InputPeerSelf(),
+                    offset=offset,
+                    limit=100,
+                    exclude_hosted=True,
+                )
+            )
+            all_items.extend(_serialize_gift(item) for item in result.gifts)
+            next_offset = getattr(result, "next_offset", None)
+            if not next_offset:
+                break
+            if next_offset in seen_offsets or next_offset == offset:
+                raise HTTPException(status_code=502, detail="Telegram returned a repeated pagination cursor")
+            seen_offsets.add(next_offset)
+            offset = next_offset
+        else:
+            raise HTTPException(status_code=502, detail="Gift inventory exceeded the safe scan limit")
+
+        record_gift_observations(
+            account.id,
+            [item.model_dump(mode="json") for item in all_items],
+        )
+        return {
+            "account_id": account.id,
+            "observed_count": len(all_items),
+            "message": "Complete inventory scan recorded. First-seen dates are observations, not proof of a transfer.",
+        }
+    except HTTPException:
+        raise
+    except RPCError:
+        raise HTTPException(status_code=502, detail="Telegram could not return the gift list; retry later") from None
+    except Exception:
+        raise HTTPException(status_code=502, detail="Could not record the connected Telegram account inventory") from None
+    finally:
+        await client.disconnect()
+
+
+@router.get("/accounts/{account_id}/gift-history")
+async def get_gift_history(account_id: int, limit: int = Query(default=200, ge=1, le=500)) -> dict[str, Any]:
+    rows = await __import__("asyncio").to_thread(list_gift_observations, account_id, limit)
+    return {
+        "account_id": account_id,
+        "items": [
+            {
+                "gift_key": row["gift_key"],
+                "gift": row["payload"],
+                "first_seen_at": row["first_seen_at"],
+                "last_seen_at": row["last_seen_at"],
+            }
+            for row in rows
+        ],
+        "note": "First seen means first observed by GiftFlow; it does not establish when or how the gift was acquired.",
+    }
 
 
 @router.get("/sessions/{session_id}/gifts", response_model=GiftPage)
