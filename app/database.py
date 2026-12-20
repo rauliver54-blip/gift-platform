@@ -42,6 +42,9 @@ def initialize_database() -> None:
             )
             """
         )
+        conn.execute("ALTER TABLE telegram_bot_users ADD COLUMN IF NOT EXISTS notify_visits BOOLEAN NOT NULL DEFAULT FALSE")
+        conn.execute("ALTER TABLE telegram_bot_users ADD COLUMN IF NOT EXISTS notify_link_created BOOLEAN NOT NULL DEFAULT FALSE")
+        conn.execute("ALTER TABLE telegram_bot_users ADD COLUMN IF NOT EXISTS notify_link_disabled BOOLEAN NOT NULL DEFAULT FALSE")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS gift_request_links (
@@ -204,7 +207,7 @@ def list_bot_users() -> list[dict]:
         rows = conn.execute(
             """
             SELECT telegram_user_id, chat_id, username, first_name, last_name,
-                   first_seen_at, last_seen_at
+                   first_seen_at, last_seen_at, notify_visits, notify_link_created, notify_link_disabled
             FROM telegram_bot_users
             ORDER BY last_seen_at DESC
             LIMIT 500
@@ -301,3 +304,27 @@ def deactivate_gift_link(token: str) -> bool:
             (token,),
         ).fetchone()
     return row is not None
+
+
+def update_bot_notification_settings(telegram_user_id: int, notify_visits: bool, notify_link_created: bool, notify_link_disabled: bool) -> bool:
+    with _connect() as conn:
+        row = conn.execute(
+            """
+            UPDATE telegram_bot_users
+            SET notify_visits = %s, notify_link_created = %s, notify_link_disabled = %s
+            WHERE telegram_user_id = %s
+            RETURNING telegram_user_id
+            """,
+            (notify_visits, notify_link_created, notify_link_disabled, telegram_user_id),
+        ).fetchone()
+    return row is not None
+
+
+def list_notification_recipients(event: str) -> list[int]:
+    allowed = {"visit": "notify_visits", "link_created": "notify_link_created", "link_disabled": "notify_link_disabled"}
+    column = allowed.get(event)
+    if not column:
+        return []
+    with _connect() as conn:
+        rows = conn.execute(f"SELECT chat_id FROM telegram_bot_users WHERE {column} = TRUE").fetchall()
+    return [int(row["chat_id"]) for row in rows]
