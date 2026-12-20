@@ -4,12 +4,12 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1020"><title>Telegram Gift request</title>
 <style>
-:root{color-scheme:dark;--bg:#090e1b;--panel:#111a2b;--line:#26344d;--text:#eef3ff;--muted:#91a0ba;--accent:#7b9dff}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 20% 0,#1c3157 0,transparent 45%),var(--bg);color:var(--text);font:16px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-main{width:min(100%,520px);background:linear-gradient(145deg,#142038,#101827);border:1px solid var(--line);border-radius:24px;padding:30px;box-shadow:0 24px 80px #0005}
-.mark{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;background:#263b68;font-size:28px;margin-bottom:20px}
-h1{font-size:27px;line-height:1.2;margin:0 0 10px}.muted{color:var(--muted)}.recipient{padding:15px;border:1px solid var(--line);border-radius:14px;background:#0b1424;margin:22px 0}
-button{width:100%;border:0;border-radius:13px;padding:14px 18px;background:#527be5;color:white;font-weight:700;font-size:15px;cursor:pointer}
+:root{color-scheme:dark;--bg:#090e1b;--panel:#111a2b;--line:#26344d;--text:#eef3ff;--muted:#91a0ba;--accent:#7b9dff}\nbody[data-theme="light"]{color-scheme:light;--bg:#edf1f8;--panel:#fff;--line:#d7deeb;--text:#182338;--muted:#64728a;--accent:#3868d8}\nbody[data-theme="violet"]{--bg:#160d25;--panel:#26183a;--line:#543b70;--text:#f7efff;--muted:#c0a9d6;--accent:#bd83ff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 20% 0,color-mix(in srgb,var(--accent) 28%,transparent) 0,transparent 45%),var(--bg);color:var(--text);font:16px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(100%,520px);background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:30px;box-shadow:0 24px 80px #0005}
+.mark{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 22%,transparent);font-size:28px;margin-bottom:20px}
+h1{font-size:27px;line-height:1.2;margin:0 0 10px}.muted{color:var(--muted)}.recipient{padding:15px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--panel) 82%,var(--bg));margin:22px 0}
+button{width:100%;border:0;border-radius:13px;padding:14px 18px;background:var(--accent);color:white;font-weight:700;font-size:15px;cursor:pointer}
 .notice{font-size:13px;color:var(--muted);margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .error{color:#ff9aa4}.hidden{display:none}
 </style>
@@ -33,7 +33,7 @@ button{width:100%;border:0;border-radius:13px;padding:14px 18px;background:#527b
   const response=await fetch("/api/public/gift-links/"+encodeURIComponent(token));
   if(!response.ok)throw new Error("Ссылка недействительна или отключена.");
   const data=await response.json();
-  title.textContent=data.title||"Запрос подарка Telegram";
+  document.body.dataset.theme=["midnight","light","violet"].includes(data.theme)?data.theme:"midnight";\n  title.textContent=data.title||"Запрос подарка Telegram";
   description.textContent=data.description||"";
   recipient.textContent="@"+data.recipient_username;
   button.disabled=false;
