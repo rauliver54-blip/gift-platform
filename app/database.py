@@ -53,6 +53,19 @@ def initialize_database() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS telegram_gift_observations (
+                account_id BIGINT NOT NULL,
+                gift_key TEXT NOT NULL,
+                payload JSONB NOT NULL,
+                first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (account_id, gift_key)
+            )
+            """
+        )
+
 
 def record_gift_observations(account_id: int, gifts: list[dict]) -> None:
     """Record gifts observed in a complete owner-requested inventory scan."""
