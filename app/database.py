@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import psycopg
 from psycopg.rows import dict_row
 
@@ -67,9 +69,23 @@ def initialize_database() -> None:
         )
 
 
-def record_gift_observations(account_id: int, gifts: list[dict]) -> None:
-    """Record gifts observed in a complete owner-requested inventory scan."""
+def record_gift_observations(account_id: int, gifts: list[dict]) -> dict:
+    """Atomically record a complete owner-requested scan and its inventory snapshot."""
     with _connect() as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS telegram_gift_scans (
+                scan_id BIGSERIAL PRIMARY KEY,
+                account_id BIGINT NOT NULL,
+                scanned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                observed_count INTEGER NOT NULL
+            )
+            """
+        )
+        previous = conn.execute(
+            "SELECT observed_count FROM telegram_gift_scans WHERE account_id = %s ORDER BY scan_id DESC LIMIT 1",
+            (account_id,),
+        ).fetchone()
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS telegram_gift_observations (
@@ -105,8 +121,40 @@ def record_gift_observations(account_id: int, gifts: list[dict]) -> None:
                     last_seen_at = NOW(),
                     present = TRUE
                 """,
-                (account_id, gift_key, __import__("json").dumps(gift)),
+                (account_id, gift_key, json.dumps(gift)),
             )
+        scan = conn.execute(
+            """
+            INSERT INTO telegram_gift_scans (account_id, observed_count)
+            VALUES (%s, %s)
+            RETURNING scan_id, scanned_at, observed_count
+            """,
+            (account_id, len(gifts)),
+        ).fetchone()
+    result = dict(scan)
+    result["previous_count"] = previous["observed_count"] if previous else None
+    result["delta"] = result["observed_count"] - previous["observed_count"] if previous else None
+    return result
+
+
+def list_gift_scans(account_id: int, limit: int = 50) -> list[dict]:
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT scan_id, scanned_at, observed_count
+            FROM telegram_gift_scans
+            WHERE account_id = %s
+            ORDER BY scan_id DESC
+            LIMIT %s
+            """,
+            (account_id, limit),
+        ).fetchall()
+    scans = [dict(row) for row in rows]
+    for index, scan in enumerate(scans):
+        older = scans[index + 1] if index + 1 < len(scans) else None
+        scan["previous_count"] = older["observed_count"] if older else None
+        scan["delta"] = scan["observed_count"] - older["observed_count"] if older else None
+    return scans
 
 
 def list_gift_observations(account_id: int, limit: int = 200) -> list[dict]:
