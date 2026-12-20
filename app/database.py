@@ -40,6 +40,19 @@ def initialize_database() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS gift_request_links (
+                token TEXT PRIMARY KEY,
+                recipient_username TEXT NOT NULL,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL,
+                active BOOLEAN NOT NULL DEFAULT TRUE,
+                visit_count BIGINT NOT NULL DEFAULT 0,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+            """
+        )
 
 
 def register_bot_user(
@@ -78,6 +91,52 @@ def list_bot_users() -> list[dict]:
             """
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def create_gift_link(
+    token: str, recipient_username: str, title: str, description: str
+) -> dict:
+    with _connect() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO gift_request_links (token, recipient_username, title, description)
+            VALUES (%s, %s, %s, %s)
+            RETURNING token, recipient_username, title, description, active, visit_count, created_at
+            """,
+            (token, recipient_username, title, description),
+        ).fetchone()
+    return dict(row)
+
+
+def get_gift_link(token: str) -> dict | None:
+    with _connect() as conn:
+        row = conn.execute(
+            """
+            SELECT token, recipient_username, title, description, active, visit_count, created_at
+            FROM gift_request_links WHERE token = %s
+            """,
+            (token,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def list_gift_links() -> list[dict]:
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT token, recipient_username, title, description, active, visit_count, created_at
+            FROM gift_request_links ORDER BY created_at DESC LIMIT 500
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def record_gift_link_visit(token: str) -> None:
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE gift_request_links SET visit_count = visit_count + 1 WHERE token = %s",
+            (token,),
+        )
 
 
 def save_encrypted_session(session_id: str, encrypted_session: bytes) -> None:
