@@ -150,10 +150,11 @@ async def get_gift_history(account_id: int, limit: int = Query(default=200, ge=1
                 "gift": row["payload"],
                 "first_seen_at": row["first_seen_at"],
                 "last_seen_at": row["last_seen_at"],
+                "present_in_latest_scan": row["present"],
             }
             for row in rows
         ],
-        "note": "First seen means first observed by GiftFlow; it does not establish when or how the gift was acquired.",
+        "note": "First seen means first observed by GiftFlow; absence from the latest complete scan does not establish a transfer or its cause.",
     }
 
 
